@@ -23,7 +23,8 @@ export const FRONTIER_FLAGSHIP_BOOKS: BookItem[] = [
       { number: 7, title: "Sequences and Series of Functions", focus: "Pointwise vs. uniform convergence, Weierstrass M-test, equicontinuity, and the Stone-Weierstrass theorem." },
       { number: 8, title: "Special Functions and Fourier Series", focus: "Power series, exponential and trigonometric definitions, orthogonality, and Fourier convergence." },
       { number: 9, title: "Functions of Several Variables & Matrices", focus: "Linear transformations, Jacobian matrices, chain rule in R^n, Inverse and Implicit Function Theorems." },
-      { number: 10, title: "Integration of Differential Forms & Lebesgue Theory", focus: "Outer measure, measurable functions, Dominated Convergence, and Stokes' theorem." },
+      { number: 10, title: "Integration of Differential Forms", focus: "Simplices, k-forms, exterior derivatives, partitions of unity, and the generalized Stokes' theorem." },
+      { number: 11, title: "The Lebesgue Theory of Measure & Integration", focus: "Outer measure, measurable functions, Monotone and Dominated Convergence, and L^2 Hilbert spaces." },
     ],
   },
   {

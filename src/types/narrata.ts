@@ -62,15 +62,16 @@ export type PacingStyle = "brisk" | "balanced" | "immersive";
 export type MetaphorDensity = "light" | "moderate" | "rich";
 
 export interface PromptSettings {
-  narratorId: string;
-  targetPages: number; // 5 to 40
+  narratorId: string; // narrator id or "random"
+  targetPages: number; // 5 to 50
   difficulty: DifficultyLevel;
   pacing: PacingStyle;
   metaphorDensity: MetaphorDensity;
   includeKeyTakeaways: boolean;
   includeReflectionPrompts: boolean;
   includeMathLatex: boolean;
-  subchapterCount: number; // 0 = auto, or 3, 4, 5, 6, 8 numbered subchapters
+  askFollowUpQuestions: boolean;
+  subchapterCount: number; // 0 = auto (scales with length), or explicit count
   language: string;
   customNote: string;
 }
@@ -173,6 +174,7 @@ export interface AppSettings {
   showBookProgress: boolean;
   compactShelf: boolean;
   autoMarkCompleteOnLastPage: boolean;
+  shuffleRecommendations: boolean;
 }
 
 export interface UserLibraryState {

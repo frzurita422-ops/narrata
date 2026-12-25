@@ -10,6 +10,7 @@ import {
   FRONTIER_FLAGSHIP_BOOKS,
 } from "./frontierAndClassics";
 import { CAREER_CURRICULUM_BOOKS } from "./careerPaths";
+import { generateExpandedBooks } from "./expandedLibrary";
 
 function slugify(input: string): string {
   return input
@@ -116,6 +117,10 @@ function generateFullCatalog(): BookItem[] {
       books.push(cb);
     }
   }
+
+  // 4. Add expanded literary, frontier science, history & craft library -> 5,000+ total unique books!
+  const expanded = generateExpandedBooks(seenIds);
+  books.push(...expanded);
 
   return books;
 }

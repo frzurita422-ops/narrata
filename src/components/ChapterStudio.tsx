@@ -9,6 +9,7 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  Dices,
   Download,
   Eye,
   EyeOff,
@@ -30,6 +31,7 @@ import { getNarratorById, NARRATORS } from "@/lib/narrators";
 import {
   buildChapterGeneratorPrompt,
   estimateWordCount,
+  getSubchapterOptionsForPages,
   TOP_LANGUAGES,
 } from "@/lib/promptKit";
 import { parseAndSanitizeChapterJson } from "@/lib/jsonSanitizer";
@@ -67,12 +69,31 @@ export function ChapterStudio({
   const [validatedChapter, setValidatedChapter] =
     useState<ChapterContent | null>(null);
   const [validatedWords, setValidatedWords] = useState(0);
+  const [randomRollIndex, setRandomRollIndex] = useState(() =>
+    Math.floor(Math.random() * NARRATORS.length)
+  );
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const isRandomNarrator = settings.narratorId === "random";
+
   const selectedNarrator = useMemo(
-    () => getNarratorById(settings.narratorId),
-    [settings.narratorId]
+    () =>
+      isRandomNarrator
+        ? NARRATORS[randomRollIndex % NARRATORS.length]
+        : getNarratorById(settings.narratorId),
+    [isRandomNarrator, randomRollIndex, settings.narratorId]
   );
+
+  const subchapterMeta = useMemo(
+    () => getSubchapterOptionsForPages(settings.targetPages),
+    [settings.targetPages]
+  );
+
+  const handleRollRandomNarrator = () => {
+    const nextIdx = Math.floor(Math.random() * NARRATORS.length);
+    setRandomRollIndex(nextIdx);
+    onUpdateSettings({ ...settings, narratorId: "random" });
+  };
 
   const filteredNarrators = useMemo(() => {
     const q = narratorFilter.trim().toLowerCase();
@@ -269,15 +290,29 @@ export function ChapterStudio({
           <div className="mt-4">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
               <label className="text-xs font-bold uppercase tracking-wider text-stone-600">
-                Author Narration Style ({NARRATORS.length} Voices)
+                Author Narration Style ({NARRATORS.length} Voices + Random)
               </label>
-              <input
-                type="text"
-                value={narratorFilter}
-                onChange={(e) => setNarratorFilter(e.target.value)}
-                placeholder="Filter authors..."
-                className="rounded-full border border-stone-200 bg-stone-50 px-3 py-1 text-xs text-stone-700 focus:border-amber-600 focus:outline-none"
-              />
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleRollRandomNarrator}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition ${
+                    isRandomNarrator
+                      ? "bg-amber-700 text-white shadow-xs"
+                      : "border border-stone-300 bg-white text-stone-700 hover:bg-stone-50"
+                  }`}
+                >
+                  <Dices className="h-3.5 w-3.5" />
+                  <span>{isRandomNarrator ? "Re-Roll Random" : "Random Author"}</span>
+                </button>
+                <input
+                  type="text"
+                  value={narratorFilter}
+                  onChange={(e) => setNarratorFilter(e.target.value)}
+                  placeholder="Filter authors..."
+                  className="rounded-full border border-stone-200 bg-stone-50 px-3 py-1 text-xs text-stone-700 focus:border-amber-600 focus:outline-none"
+                />
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-72 overflow-y-auto pr-1">
@@ -313,7 +348,8 @@ export function ChapterStudio({
             {/* Active Voice Topic-Lock Summary */}
             <div className="mt-3 rounded-2xl border border-amber-200/80 bg-amber-50/60 p-3.5 text-xs text-stone-700">
               <p className="font-semibold text-amber-950">
-                Voice Active: {selectedNarrator.name} —{" "}
+                {isRandomNarrator ? "Randomly Rolled Voice: " : "Voice Active: "}
+                {selectedNarrator.name} —{" "}
                 <span className="font-normal text-stone-700">
                   {selectedNarrator.vibe}
                 </span>
@@ -327,7 +363,7 @@ export function ChapterStudio({
             </div>
           </div>
 
-          {/* Length Slider (5 to 40 Pages) */}
+          {/* Length Slider (5 to 50 Pages) */}
           <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-5">
             <div className="rounded-2xl border border-stone-200 bg-stone-50/70 p-4">
               <div className="flex items-center justify-between">
@@ -341,10 +377,23 @@ export function ChapterStudio({
               <input
                 type="range"
                 min={5}
-                max={40}
+                max={50}
                 step={1}
                 value={settings.targetPages}
-                onChange={(e) => update("targetPages", Number(e.target.value))}
+                onChange={(e) => {
+                  const nextPages = Number(e.target.value);
+                  const nextMeta = getSubchapterOptionsForPages(nextPages);
+                  const nextSub =
+                    settings.subchapterCount > 0 &&
+                    !nextMeta.options.includes(settings.subchapterCount)
+                      ? 0
+                      : settings.subchapterCount;
+                  onUpdateSettings({
+                    ...settings,
+                    targetPages: nextPages,
+                    subchapterCount: nextSub,
+                  });
+                }}
                 className="mt-3 w-full accent-amber-700 cursor-pointer"
               />
               <div className="mt-1.5 flex items-center justify-between text-[11px] text-stone-500">
@@ -353,7 +402,7 @@ export function ChapterStudio({
                   ~{wordEstimate.targetWords.toLocaleString()} words (~
                   {Math.round(wordEstimate.targetWords / 230)} min read)
                 </span>
-                <span>40 pgs (Deep)</span>
+                <span>50 pgs (Epic)</span>
               </div>
             </div>
 
@@ -437,7 +486,7 @@ export function ChapterStudio({
 
             <div>
               <label className="block text-[11px] font-bold uppercase tracking-wider text-stone-500 mb-1.5">
-                Divide Into Subchapters
+                Subchapters (Scales With Length)
               </label>
               <select
                 value={settings.subchapterCount}
@@ -446,12 +495,14 @@ export function ChapterStudio({
                 }
                 className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-semibold text-stone-800 focus:border-amber-600 focus:outline-none"
               >
-                <option value={0}>Auto / Continuous</option>
-                <option value={3}>3 Subchapters (e.g. {chapter.number}.1–{chapter.number}.3)</option>
-                <option value={4}>4 Subchapters (e.g. {chapter.number}.1–{chapter.number}.4)</option>
-                <option value={5}>5 Subchapters (e.g. {chapter.number}.1–{chapter.number}.5)</option>
-                <option value={6}>6 Subchapters (e.g. {chapter.number}.1–{chapter.number}.6)</option>
-                <option value={8}>8 Subchapters (e.g. {chapter.number}.1–{chapter.number}.8)</option>
+                <option value={0}>
+                  Auto ({subchapterMeta.recommended} subchapters for {settings.targetPages} pgs)
+                </option>
+                {subchapterMeta.options.map((cnt) => (
+                  <option key={cnt} value={cnt}>
+                    {cnt} Subchapters ({chapter.number}.1–{chapter.number}.{cnt})
+                  </option>
+                ))}
               </select>
             </div>
 
@@ -477,11 +528,22 @@ export function ChapterStudio({
             <label className="inline-flex items-center gap-2 text-xs font-medium text-stone-700 cursor-pointer">
               <input
                 type="checkbox"
+                checked={settings.askFollowUpQuestions}
+                onChange={(e) =>
+                  update("askFollowUpQuestions", e.target.checked)
+                }
+                className="h-4 w-4 rounded accent-amber-700"
+              />
+              <span>Ask 3–4 Tailoring Follow-Up Questions Before Generating JSON</span>
+            </label>
+            <label className="inline-flex items-center gap-2 text-xs font-medium text-stone-700 cursor-pointer">
+              <input
+                type="checkbox"
                 checked={settings.includeMathLatex}
                 onChange={(e) => update("includeMathLatex", e.target.checked)}
                 className="h-4 w-4 rounded accent-amber-700"
               />
-              <span>Include Formal Math, Matrices & Proofs (LaTeX / KaTeX)</span>
+              <span>Prioritize Formal Math, Matrices & Proofs (LaTeX / KaTeX)</span>
             </label>
             <label className="inline-flex items-center gap-2 text-xs font-medium text-stone-700 cursor-pointer">
               <input

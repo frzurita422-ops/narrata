@@ -12,7 +12,7 @@ const DIFFICULTY_INSTRUCTIONS: Record<DifficultyLevel, string> = {
   accessible:
     "Beginner / Accessible: Explain every concept from scratch in plain, vivid everyday language. Zero unexplained jargon; prioritize intuitive clarity and warm flow.",
   general:
-    "General Intelligent Reader: Assume curiosity and strong reading comprehension, like a bestselling non-fiction book or Prestige magazine feature. Define specialized terms gracefully in context.",
+    "General Intelligent Reader: Assume curiosity and strong reading comprehension, like a bestselling non-fiction book or prestige magazine feature. Define specialized terms gracefully in context.",
   deep:
     "Deep Dive: Go beneath surface summaries into mechanisms, nuances, edge cases, historical/practical context, and rich conceptual connections.",
   scholarly:
@@ -64,6 +64,25 @@ export function estimateWordCount(targetPages: number): {
   return { minWords, targetWords, maxWords };
 }
 
+/**
+ * Dynamic subchapter options scaled to the user's chosen target page length (5–50 pages).
+ */
+export function getSubchapterOptionsForPages(targetPages: number): {
+  recommended: number;
+  options: number[];
+} {
+  if (targetPages <= 10) {
+    return { recommended: 3, options: [2, 3, 4] };
+  }
+  if (targetPages <= 20) {
+    return { recommended: 5, options: [3, 4, 5, 6, 8] };
+  }
+  if (targetPages <= 35) {
+    return { recommended: 8, options: [4, 6, 8, 10, 12] };
+  }
+  return { recommended: 12, options: [6, 8, 10, 12, 14, 16] };
+}
+
 export function buildChapterGeneratorPrompt(params: {
   book: BookItem;
   chapter: BookChapterOutline;
@@ -75,41 +94,72 @@ export function buildChapterGeneratorPrompt(params: {
     settings.targetPages
   );
 
-  const tocSummary = book.chapters
-    .map(
-      (c) =>
-        `  ${c.number}. ${c.title}${
-          c.number === chapter.number ? "  <-- [THIS CHAPTER]" : ""
-        }`
-    )
-    .join("\n");
+  const { recommended } = getSubchapterOptionsForPages(settings.targetPages);
+  const effectiveSubchapters =
+    settings.subchapterCount > 0 ? settings.subchapterCount : recommended;
+
+  // Keep TOC concise if a book has 40+ chapters (show surrounding context + full range)
+  const tocLines =
+    book.chapters.length <= 24
+      ? book.chapters.map(
+          (c) =>
+            `  ${c.number}. ${c.title}${
+              c.number === chapter.number ? "  <-- [THIS CHAPTER]" : ""
+            }`
+        )
+      : book.chapters
+          .filter(
+            (c) =>
+              c.number <= 3 ||
+              c.number >= book.chapters.length - 2 ||
+              Math.abs(c.number - chapter.number) <= 4
+          )
+          .map(
+            (c) =>
+              `  ${c.number}. ${c.title}${
+                c.number === chapter.number ? "  <-- [THIS CHAPTER]" : ""
+              }`
+          );
+
+  const tocSummary = tocLines.join("\n");
 
   const extras: string[] = [];
+  extras.push(
+    `- SUBCHAPTER STRUCTURE: Divide this ${settings.targetPages}-page chapter cleanly into **${effectiveSubchapters} numbered subchapters** (e.g. "${chapter.number}.1 ...", "${chapter.number}.2 ...", up to "${chapter.number}.${effectiveSubchapters} ...") using "heading" blocks so the reader progresses smoothly section by section.`
+  );
   if (settings.includeKeyTakeaways) {
     extras.push(
-      `- Include a "keyTakeaways" array with 4–6 crisp, memorable takeaways from this chapter.`
+      `- Include a "keyTakeaways" array with 4–6 crisp, memorable takeaways at the end of the chapter.`
     );
   }
   if (settings.includeReflectionPrompts) {
     extras.push(
-      `- Include a "reflectionPrompts" array with 2–4 thoughtful reflection or discussion questions.`
-    );
-  }
-  if (settings.subchapterCount > 0) {
-    extras.push(
-      `- SUBCHAPTER STRUCTURE: Divide this chapter cleanly into exactly **${settings.subchapterCount} numbered subchapters** (e.g. "${chapter.number}.1 ...", "${chapter.number}.2 ...", up to "${chapter.number}.${settings.subchapterCount} ...") using "heading" blocks so the reader can progress smoothly section by section.`
+      `- Include a "reflectionPrompts" array with 2–4 thoughtful reflection or discussion questions at the end of the chapter.`
     );
   }
   if (settings.includeMathLatex) {
     extras.push(
-      `- MATHEMATICAL & TEXTBOOK RIGOR (LaTeX ENABLED): Include formal equations, matrices, definitions, theorems, and step-by-step proofs using valid LaTeX! Use inline math wrapped in $...$, standalone equations/matrices in "math" blocks (with "latex" field), formal statements in "theorem" blocks (with "title" and "text"), and rigorous derivations in "proof" blocks. IMPORTANT: Remember to double-escape every LaTeX backslash inside JSON strings (e.g. "\\\\frac{1}{2}", "\\\\begin{pmatrix} a & b \\\\\\\\ c & d \\\\end{pmatrix}", "\\\\forall \\\\epsilon > 0").`
+      `- FORMAL MATH & PROOFS (PRIORITY): Include rigorous equations, matrices, definitions, theorems, and step-by-step proofs using valid LaTeX via inline $...$, display $$...$$, "math" blocks, "theorem" blocks, and "proof" blocks (rendered offline by KaTeX).`
     );
   }
   if (settings.customNote.trim()) {
     extras.push(`- User's Custom Instruction: ${settings.customNote.trim()}`);
   }
 
+  const workflowSection = settings.askFollowUpQuestions
+    ? `================================================================
+0. INTERVIEW-FIRST WORKFLOW (IMPORTANT — READ BEFORE GENERATING)
+================================================================
+BEFORE you output the JSON chapter, first ask the user **3–4 brief, high-value follow-up questions** to tailor this chapter to their exact interests (for example: any specific sub-topic, angle, historical/practical example, or depth emphasis they want prioritized).
+Wait for the user's reply. Once they answer (or tell you to proceed), generate the COMPLETE, publication-grade JSON chapter below with ZERO extra prose outside the JSON.`
+    : `================================================================
+0. DIRECT GENERATION MODE
+================================================================
+Generate the COMPLETE, publication-grade JSON chapter immediately with ZERO extra prose outside the JSON.`;
+
   return `You are a master book author generating a single, complete, publication-grade chapter as a **strict JSON object** for the **Narrata** Kindle-style reading app.
+
+${workflowSection}
 
 ================================================================
 1. BOOK & CHAPTER ASSIGNMENT
@@ -117,10 +167,11 @@ export function buildChapterGeneratorPrompt(params: {
 - Book Title: "${book.title}"
 - Subtitle: "${book.subtitle}"
 - Category: ${book.category}
+- Total Chapters in Book: ${book.chapters.length}
 - Book Synopsis: ${book.synopsis}
 - Target Chapter: Chapter ${chapter.number} — "${chapter.title}"
 - Chapter Focus / Scope: ${chapter.focus}
-- Full Book Table of Contents (for continuity—stay focused ONLY on Chapter ${chapter.number}, without spoiling or repeating other chapters):
+- Book Table of Contents Context (stay focused ONLY on Chapter ${chapter.number} without repeating other chapters):
 ${tocSummary}
 
 ================================================================
@@ -141,17 +192,37 @@ Stay 100% faithful to the actual subject of Chapter ${chapter.number} ("${chapte
 ================================================================
 3. LENGTH, DIFFICULTY & READING CALIBRATION
 ================================================================
-- Target Length: **${settings.targetPages} Kindle pages** (~${targetWords.toLocaleString()} words; acceptable range ${minWords.toLocaleString()}–${maxWords.toLocaleString()} words). Do NOT cut corners or summarize—write a full, rich, deeply readable chapter that genuinely meets the requested length.
+- Target Length: **${settings.targetPages} Kindle pages** (~${targetWords.toLocaleString()} words; acceptable range ${minWords.toLocaleString()}–${maxWords.toLocaleString()} words). Do NOT summarize or cut corners—write a full, deeply readable chapter that genuinely fulfills the requested length.
 - Difficulty Level: ${DIFFICULTY_INSTRUCTIONS[settings.difficulty]}
 - Pacing: ${PACING_INSTRUCTIONS[settings.pacing]}
 - Metaphor Density: ${METAPHOR_INSTRUCTIONS[settings.metaphorDensity]}
 - Output Language: ${settings.language || "English"}
-${extras.length > 0 ? extras.join("\n") : ""}
+${extras.join("\n")}
 
 ================================================================
-4. REQUIRED JSON SCHEMA (OUTPUT RAW JSON ONLY)
+4. NARRATA READER UI TOOLKIT AT YOUR DISPOSAL
 ================================================================
-Return **ONLY valid, parseable JSON** (no markdown prose outside the JSON, no comments, no trailing commas). Use the exact structure below:
+Narrata's Kindle reader natively renders ALL of the following rich editorial & textbook components—use them thoughtfully so the chapter reads like a beautifully typeset book rather than a plain wall of text:
+- "epigraph": Opening chapter quote + optional attribution.
+- "heading": Numbered subchapter titles (e.g., "${chapter.number}.1 ...").
+- "paragraph": Primary narrative prose (70–140 words per paragraph for tablet readability). Supports inline LaTeX ($...$) and display LaTeX ($$...$$) anywhere!
+- "pullquote": Standout quotable insight highlighted with a left accent bar.
+- "callout": Styled concept box with "title" and "text" (great for side notes, rules of thumb, historical miniatures, or definitions).
+- "list": Bullet-point breakdown with optional "title" and "items" array.
+- "dialogue": Spoken exchange or thought-experiment voice with optional "speaker" and "text".
+- "scene_break": Elegant visual divider between major shifts.
+- "math": Standalone KaTeX display equation, derivation, or matrix ("latex" + optional equation "label" like "1.1").
+- "theorem": Formal Theorem / Lemma / Proposition / Definition box ("title" + "text" with inline LaTeX).
+- "proof": Formal Proof block ("title" + "text" with inline/display LaTeX and automatic Q.E.D. tombstone ∎).
+- "keyTakeaways": End-of-chapter bullet summary card.
+- "reflectionPrompts": End-of-chapter reflection questions card.
+
+NOTE ON LaTeX IN JSON: Whenever you use LaTeX (inline $...$, display $$...$$, or "math" blocks), ALWAYS double-escape backslashes inside JSON strings (e.g. "\\\\frac{1}{2}", "\\\\int_0^\\\\infty", "\\\\begin{pmatrix} a & b \\\\\\\\ c & d \\\\end{pmatrix}", "\\\\forall \\\\epsilon > 0").
+
+================================================================
+5. REQUIRED JSON SCHEMA
+================================================================
+When generating the final chapter, output **ONLY valid, parseable JSON** (no trailing commas, no comments):
 
 {
   "schemaVersion": "1.0",
@@ -163,99 +234,38 @@ Return **ONLY valid, parseable JSON** (no markdown prose outside the JSON, no co
   "estimatedPages": ${settings.targetPages},
   "difficulty": "${settings.difficulty}",
   "epigraph": {
-    "quote": "A short, original evocative epigraph line fitting this chapter",
+    "quote": "A short, evocative epigraph fitting this chapter",
     "attribution": "Optional source or thematic note"
   },
   "blocks": [
-    {
-      "id": "b1",
-      "type": "paragraph",
-      "text": "Opening paragraph written in the exact cadence and voice of ${narrator.name}..."
-    },
-    {
-      "id": "b2",
-      "type": "heading",
-      "text": "A compelling section subheading"
-    },
-    {
-      "id": "b3",
-      "type": "paragraph",
-      "text": "Rich, well-crafted body paragraph (aim for 70–140 words per paragraph for comfortable tablet reading)..."
-    },
-    {
-      "id": "b4",
-      "type": "pullquote",
-      "text": "A standout, quotable insight from the chapter that deserves visual emphasis."
-    },
-    {
-      "id": "b5",
-      "type": "callout",
-      "title": "Optional Side Note / Concept Box Title",
-      "text": "A crisp aside, historical miniature, or practical breakdown."
-    },
-    {
-      "id": "b6",
-      "type": "list",
-      "title": "Optional list heading",
-      "items": ["First concise point", "Second concise point", "Third concise point"]
-    },
-    {
-      "id": "b7",
-      "type": "dialogue",
-      "speaker": "Optional speaker name (great for narrative scenes or thought experiments)",
-      "text": "Spoken line or illustrative exchange."
-    },
-    {
-      "id": "b8",
-      "type": "scene_break"
-    }${
-      settings.includeMathLatex
-        ? `,
-    {
-      "id": "b9",
-      "type": "theorem",
-      "title": "Theorem 1.1 (Optional Theorem / Lemma / Definition Title)",
-      "text": "Formal statement using inline LaTeX such as $\\\\forall \\\\epsilon > 0, \\\\exists \\\\delta > 0$..."
-    },
-    {
-      "id": "b10",
-      "type": "math",
-      "latex": "\\\\begin{pmatrix} a & b \\\\\\\\ c & d \\\\end{pmatrix} \\\\begin{pmatrix} x \\\\\\\\ y \\\\end{pmatrix} = \\\\begin{pmatrix} ax + by \\\\\\\\ cx + dy \\\\end{pmatrix}",
-      "label": "1.1"
-    },
-    {
-      "id": "b11",
-      "type": "proof",
-      "title": "Proof",
-      "text": "Step-by-step rigorous proof with inline $...$ and display $$...$$ equations..."
-    }`
-        : ""
-    }
+    { "id": "b1", "type": "heading", "text": "${chapter.number}.1 Opening Subchapter Title" },
+    { "id": "b2", "type": "paragraph", "text": "Opening prose in the exact voice of ${narrator.name}..." },
+    { "id": "b3", "type": "pullquote", "text": "A standout, memorable insight from this section." },
+    { "id": "b4", "type": "callout", "title": "Concept Box Title", "text": "A crisp aside, rule of thumb, or concrete illustration." },
+    { "id": "b5", "type": "list", "title": "Key Points", "items": ["First point", "Second point", "Third point"] },
+    { "id": "b6", "type": "dialogue", "speaker": "Optional Speaker", "text": "Illustrative line or thought experiment." },
+    { "id": "b7", "type": "scene_break" },
+    { "id": "b8", "type": "theorem", "title": "Optional Theorem / Principle", "text": "Use when math/logic rigor fits, e.g. $\\\\forall \\\\epsilon > 0, \\\\exists \\\\delta > 0$." },
+    { "id": "b9", "type": "math", "latex": "\\\\begin{pmatrix} a & b \\\\\\\\ c & d \\\\end{pmatrix} \\\\begin{pmatrix} x \\\\\\\\ y \\\\end{pmatrix} = \\\\begin{pmatrix} ax + by \\\\\\\\ cx + dy \\\\end{pmatrix}", "label": "1.1" },
+    { "id": "b10", "type": "proof", "title": "Proof", "text": "Optional rigorous derivation when mathematical proof is relevant." }
   ]${
     settings.includeKeyTakeaways
       ? `,
-  "keyTakeaways": [
-    "Key takeaway 1",
-    "Key takeaway 2"
-  ]`
+  "keyTakeaways": ["Key takeaway 1", "Key takeaway 2", "Key takeaway 3", "Key takeaway 4"]`
       : ""
   }${
     settings.includeReflectionPrompts
       ? `,
-  "reflectionPrompts": [
-    "Thoughtful reflection prompt 1",
-    "Thoughtful reflection prompt 2"
-  ]`
+  "reflectionPrompts": ["Thoughtful reflection question 1", "Thoughtful reflection question 2"]`
       : ""
   }
 }
 
 ================================================================
-5. QUALITY CHECKLIST BEFORE RESPONDING
+6. QUALITY CHECKLIST BEFORE OUTPUTTING JSON
 ================================================================
 1. Give every block a unique sequential "id" ("b1", "b2", "b3"...).
-2. Use primarily "paragraph" blocks (~75–85% of the chapter) so it reads like a real, immersive book, punctuated tastefully with "heading", "pullquote", "callout", "list", "dialogue", and "scene_break" blocks.
-3. Escape all double quotes inside JSON strings properly (\\") and never include unescaped literal newlines inside string values.
-4. Meet the target length of ~${targetWords.toLocaleString()} words (${settings.targetPages} Kindle pages) thoroughly and engagingly.
-5. Output ONLY the JSON object.`;
+2. Keep ~75–85% of the chapter as immersive "paragraph" prose so it reads like a real book, punctuated tastefully with subchapters, pullquotes, callouts, bullet lists, and math/proof blocks where they genuinely illuminate the topic.
+3. Escape all quotes (\\") and LaTeX backslashes (\\\\) cleanly.
+4. Meet the target length of ~${targetWords.toLocaleString()} words (${settings.targetPages} Kindle pages) thoroughly.`;
 }

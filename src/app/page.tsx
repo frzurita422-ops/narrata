@@ -476,6 +476,15 @@ export default function NarrataApp() {
         onSelectBook={handleSelectBook}
         onToggleFavorite={handleToggleFavorite}
         onToggleBookComplete={handleToggleBookComplete}
+        onToggleShuffleRecommendations={() =>
+          setState((prev) => ({
+            ...prev,
+            appSettings: {
+              ...prev.appSettings,
+              shuffleRecommendations: !prev.appSettings.shuffleRecommendations,
+            },
+          }))
+        }
         onDeleteCustomBook={handleDeleteCustomBook}
         onOpenCreateBook={() => setShowCreateBook(true)}
         onOpenAppSettings={() => setShowAppSettings(true)}

@@ -161,6 +161,21 @@ export function AppSettingsModal({
           {/* Toggles */}
           <div className="space-y-2.5 rounded-2xl border border-stone-200 bg-white p-4">
             <label className="flex items-center justify-between gap-3 text-xs font-medium text-stone-700 cursor-pointer">
+              <span>Randomize Homepage Book Recommendations</span>
+              <input
+                type="checkbox"
+                checked={appSettings.shuffleRecommendations}
+                onChange={(e) =>
+                  onUpdateAppSettings({
+                    ...appSettings,
+                    shuffleRecommendations: e.target.checked,
+                  })
+                }
+                className="h-4 w-4 rounded accent-amber-700"
+              />
+            </label>
+
+            <label className="flex items-center justify-between gap-3 text-xs font-medium text-stone-700 cursor-pointer">
               <span>Compact Library Shelf (more covers per row)</span>
               <input
                 type="checkbox"

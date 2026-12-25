@@ -87,7 +87,7 @@ function buildStandardizedChapters(
   careerTitle: string
 ): BookChapterOutline[] {
   const stageLabel = STAGE_META[stageIdx].tag;
-  const templates: [string, string][] = [
+  const allTemplates: [string, string][] = [
     [
       `Orientation: Why ${subject} Matters`,
       `How ${subject} fits into the ${careerTitle} roadmap and the core problems it solves (${stageLabel}).`,
@@ -120,8 +120,34 @@ function buildStandardizedChapters(
       `Modern Horizon & Mastery Checklist`,
       `Current state-of-the-art advances, open problems, and self-test milestones in ${subject}.`,
     ],
+    [
+      `Quantitative Benchmarks & Stress Tests`,
+      `Measuring precision, scale, and performance boundaries in ${subject}.`,
+    ],
+    [
+      `Design Trade-Offs Under Real Constraints`,
+      `Balancing cost, speed, safety, and accuracy when deploying ${subject}.`,
+    ],
+    [
+      `Historical Turning Points in ${subject}`,
+      `Key breakthroughs and paradigm shifts that shaped modern ${subject}.`,
+    ],
+    [
+      `Frontier Papers & State-of-the-Art Methods`,
+      `Synthesizing recent breakthroughs and experimental directions in ${subject}.`,
+    ],
+    [
+      `Cross-Disciplinary Synthesis`,
+      `Borrowing tools from adjacent sciences to push ${subject} further.`,
+    ],
+    [
+      `Capstone Architecture & Open Research Problems`,
+      `Designing end-to-end solutions and exploring unsolved challenges in ${subject}.`,
+    ],
   ];
-  return templates.map(([title, focus], i) => ({
+  // Scale chapter rigor naturally by curriculum stage: Stage 1 = 8, Stage 2 = 10, Stage 3 = 12, Stage 4 = 14
+  const count = 8 + stageIdx * 2;
+  return allTemplates.slice(0, count).map(([title, focus], i) => ({
     number: i + 1,
     title,
     focus,

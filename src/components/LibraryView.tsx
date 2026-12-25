@@ -13,6 +13,7 @@ import {
   Highlighter,
   Search,
   Settings,
+  Shuffle,
   Sparkles,
   Trash2,
   X,
@@ -49,6 +50,7 @@ interface LibraryViewProps {
   onSelectBook: (book: BookItem) => void;
   onToggleFavorite: (bookId: string) => void;
   onToggleBookComplete: (bookId: string) => void;
+  onToggleShuffleRecommendations: () => void;
   onDeleteCustomBook: (bookId: string) => void;
   onOpenCreateBook: () => void;
   onOpenAppSettings: () => void;
@@ -61,12 +63,29 @@ interface LibraryViewProps {
 
 const PAGE_SIZE = 36;
 
+function seededShuffle<T>(items: T[], seed: number): T[] {
+  const arr = [...items];
+  let s = seed | 0;
+  const nextRand = () => {
+    s = (s + 0x6d2b79f5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(nextRand() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
 export function LibraryView({
   state,
   savedChapters,
   onSelectBook,
   onToggleFavorite,
   onToggleBookComplete,
+  onToggleShuffleRecommendations,
   onDeleteCustomBook,
   onOpenCreateBook,
   onOpenAppSettings,
@@ -82,6 +101,9 @@ export function LibraryView({
     "All"
   );
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [shuffleSeed, setShuffleSeed] = useState(() =>
+    Math.floor(Math.random() * 1_000_000)
+  );
 
   const completedByBook = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -147,8 +169,29 @@ export function LibraryView({
       );
     }
 
+    if (
+      activeTab === "discover" &&
+      state.appSettings.shuffleRecommendations &&
+      !q
+    ) {
+      // Keep user's custom books pinned first, shuffle the rest for fresh discovery
+      const custom = source.filter((b) => b.id.startsWith("custom-"));
+      const catalog = source.filter((b) => !b.id.startsWith("custom-"));
+      return [...custom, ...seededShuffle(catalog, shuffleSeed)];
+    }
+
     return source;
-  }, [activeTab, selectedCategory, searchQuery, state.favorites, state.history]);
+  }, [
+    activeTab,
+    selectedCategory,
+    searchQuery,
+    state.favorites,
+    state.history,
+    state.appSettings.shuffleRecommendations,
+    allBooks,
+    bookLookup,
+    shuffleSeed,
+  ]);
 
   const displayedBooks = useMemo(
     () => filteredBooks.slice(0, visibleCount),
@@ -378,7 +421,7 @@ export function LibraryView({
           activeTab === "favorites" ||
           activeTab === "history") && (
           <>
-            <div className="mb-4 flex items-center justify-between gap-2">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs font-medium text-stone-500">
                 Showing{" "}
                 <span className="font-semibold text-stone-800">
@@ -396,14 +439,45 @@ export function LibraryView({
                   ? "books"
                   : `books in ${selectedCategory}`}
               </p>
-              {selectedCategory !== "All" && activeTab === "discover" && (
-                <button
-                  onClick={() => setSelectedCategory("All")}
-                  className="text-xs font-semibold text-amber-800 hover:underline"
-                >
-                  Clear filter
-                </button>
-              )}
+              <div className="flex items-center gap-2">
+                {activeTab === "discover" && !searchQuery.trim() && (
+                  <>
+                    <button
+                      onClick={onToggleShuffleRecommendations}
+                      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition ${
+                        state.appSettings.shuffleRecommendations
+                          ? "bg-amber-700 text-white shadow-xs"
+                          : "border border-stone-300 bg-white text-stone-700 hover:bg-stone-50"
+                      }`}
+                    >
+                      <Shuffle className="h-3 w-3" />
+                      <span>
+                        Randomize:{" "}
+                        {state.appSettings.shuffleRecommendations ? "On" : "Off"}
+                      </span>
+                    </button>
+                    {state.appSettings.shuffleRecommendations && (
+                      <button
+                        onClick={() => {
+                          setShuffleSeed((s) => s + 17);
+                          setVisibleCount(PAGE_SIZE);
+                        }}
+                        className="rounded-full border border-stone-300 bg-white px-2.5 py-1 text-xs font-semibold text-stone-700 hover:bg-stone-50 transition"
+                      >
+                        Shuffle Again
+                      </button>
+                    )}
+                  </>
+                )}
+                {selectedCategory !== "All" && activeTab === "discover" && (
+                  <button
+                    onClick={() => setSelectedCategory("All")}
+                    className="text-xs font-semibold text-amber-800 hover:underline"
+                  >
+                    Clear filter
+                  </button>
+                )}
+              </div>
             </div>
 
             {displayedBooks.length === 0 ? (

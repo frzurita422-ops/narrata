@@ -18,6 +18,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   showBookProgress: true,
   compactShelf: false,
   autoMarkCompleteOnLastPage: false,
+  shuffleRecommendations: true,
 };
 
 export const DEFAULT_PROMPT_SETTINGS: PromptSettings = {
@@ -29,7 +30,8 @@ export const DEFAULT_PROMPT_SETTINGS: PromptSettings = {
   includeKeyTakeaways: true,
   includeReflectionPrompts: false,
   includeMathLatex: false,
-  subchapterCount: 4,
+  askFollowUpQuestions: true,
+  subchapterCount: 0,
   language: "English",
   customNote: "",
 };
