@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   BookMarked,
   BookOpen,
@@ -101,9 +101,16 @@ export function LibraryView({
     "All"
   );
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
-  const [shuffleSeed, setShuffleSeed] = useState(() =>
-    Math.floor(Math.random() * 1_000_000)
-  );
+  const [shuffleSeed, setShuffleSeed] = useState(1);
+  const [shuffledCategories, setShuffledCategories] =
+    useState<BookCategory[]>(ALL_CATEGORIES);
+
+  // Shuffle topic pills and homepage recommendation seed fresh on every page load
+  useEffect(() => {
+    const freshSeed = Math.floor(Math.random() * 1_000_000) + 1;
+    setShuffleSeed(freshSeed);
+    setShuffledCategories(seededShuffle(ALL_CATEGORIES, freshSeed + 97));
+  }, []);
 
   const completedByBook = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -380,7 +387,7 @@ export function LibraryView({
               >
                 All Topics ({BOOK_CATALOG.length})
               </button>
-              {ALL_CATEGORIES.map((cat) => {
+              {shuffledCategories.map((cat) => {
                 const active = selectedCategory === cat;
                 return (
                   <button
