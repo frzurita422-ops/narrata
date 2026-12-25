@@ -360,6 +360,15 @@ STRICT TOPIC-LOCK RULE (NON-NEGOTIABLE):
 ${narrator.antiDriftGuardrail}
 Stay 100% faithful to the actual subject of Chapter ${chapter.number} ("${chapter.title}"). Emulate ONLY how ${narrator.name} thinks, structures explanations, paces sentences, and speaks to the reader.
 
+AUTHENTIC HUMAN PROSE & ANTI-AI-CLICHÉ RULES (STRICT):
+Write so naturally that a sharp reader would swear a real human author—edited by a demanding human book editor—wrote every sentence:
+1. **BANNED AI BUZZWORDS & OVERUSED METAPHORS:** Never use cliché LLM filler words like "lattice", "ledger", "tapestry", "delve", "crucible", "mosaic", "labyrinth", "testament", "beacon", "underscore", "nuanced", "multifaceted", "paramount", "foster", "realm", "game-changer", "double-edged sword", "unlock the secrets", "in today's fast-paced world", or "quiet revolution".
+2. **NO MECHANICAL AI PATTERNS:**
+   - Avoid the repetitive "It's not just X—it's Y" / "This isn't about X; it's about Y" antithesis formula.
+   - Don't lean on constant rule-of-three adjective strings ("bold, timeless, and transformative") or spam em-dashes in every paragraph.
+   - Never close every subchapter with a cheesy, inflated mic-drop summary ("And in the end, that is the true power of..."). Let sections end naturally on a concrete image, fact, or quiet thought.
+3. **WRITE LIKE A REAL HUMAN:** Prefer plain, concrete nouns and active verbs over vague abstract metaphors. Vary sentence lengths naturally (mix short, direct sentences with longer flowing ones), use specific real-world details, and let the chosen narrator's genuine human cadence carry the page.
+
 ================================================================
 3. LENGTH, TOPIC DEPTH & READING COMPREHENSION LEVEL (CEFR)
 ================================================================
