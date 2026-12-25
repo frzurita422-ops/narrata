@@ -166,6 +166,27 @@ export function buildChapterGeneratorPrompt(params: {
   const effectiveSubchapters =
     settings.subchapterCount > 0 ? settings.subchapterCount : recommended;
 
+  const priorChapters = book.chapters.filter(
+    (c) => c.number < chapter.number && c.number >= chapter.number - 2
+  );
+  const nextChapters = book.chapters.filter(
+    (c) => c.number > chapter.number && c.number <= chapter.number + 2
+  );
+
+  const priorContext =
+    priorChapters.length > 0
+      ? priorChapters
+          .map((c) => `  - Chapter ${c.number} ("${c.title}"): ${c.focus}`)
+          .join("\n")
+      : "  - None (this is Chapter 1 — open the book cleanly and establish the core premise).";
+
+  const nextContext =
+    nextChapters.length > 0
+      ? nextChapters
+          .map((c) => `  - Chapter ${c.number} ("${c.title}"): ${c.focus}`)
+          .join("\n")
+      : "  - None (this is the final chapter — bring the book's arc to a satisfying, cohesive close).";
+
   const tocLines =
     book.chapters.length <= 24
       ? book.chapters.map(
@@ -306,17 +327,29 @@ REQUIRED FILE OUTPUT (CRITICAL!):
 ${workflowSection}
 
 ================================================================
-1. BOOK & CHAPTER ASSIGNMENT
+1. BOOK & CHAPTER ASSIGNMENT (SEQUENTIAL CONTINUITY & SCAFFOLDING)
 ================================================================
 - Book Title: "${book.title}"
 - Subtitle: "${book.subtitle}"
 - Category: ${book.category}
 - Total Chapters in Book: ${book.chapters.length}
 - Book Synopsis: ${book.synopsis}
-- Target Chapter: Chapter ${chapter.number} — "${chapter.title}"
-- Chapter Focus / Scope: ${chapter.focus}
-- Book Table of Contents Context (stay focused ONLY on Chapter ${chapter.number} without repeating other chapters):
+
+WHAT CAME IMMEDIATELY BEFORE (What the reader ALREADY covered — build on it, do NOT repeat it):
+${priorContext}
+
+THIS CHAPTER (YOUR EXACT SCOPE TO WRITE):
+  - Chapter ${chapter.number}: "${chapter.title}"
+  - Core Focus: ${chapter.focus}
+
+WHAT COMES NEXT (Upcoming chapters — do NOT steal or spoil their material; set up a natural bridge toward them at the end):
+${nextContext}
+
+FULL BOOK TABLE OF CONTENTS (Macro Scaffolding):
 ${tocSummary}
+
+CONTINUITY RULE:
+Open with a brief, natural bridge from the prior chapter(s) (if Chapter > 1), deliver the full depth of Chapter ${chapter.number}'s exact scope, and close with a subtle, engaging transition that naturally sets up the upcoming chapter(s).
 
 ================================================================
 2. AUTHOR NARRATION STYLE (CRITICAL — VOICE ONLY, STRICT TOPIC LOCK)
