@@ -73,45 +73,18 @@ function buildLanguageAndCefrInstruction(
   readingLang: string,
   baseLang: string
 ): string {
-  const isLearningNewLanguage =
-    readingLang.trim().toLowerCase() !== baseLang.trim().toLowerCase();
-
   if (cefr === "A0") {
-    if (isLearningNewLanguage) {
-      return `CEFR A0 (ABSOLUTE BEGINNER LANGUAGE BRIDGE — ${baseLang} → ${readingLang}):
-  - The reader knows ZERO ${readingLang} right now, yet wants to learn this chapter's actual topic while gently starting to acquire ${readingLang}.
-  - Write the primary explanations warmly in **${baseLang}**, and weave in **${readingLang}** key words, short everyday phrases, and mini-dialogues tied directly to the chapter's topic.
-  - Whenever introducing ${readingLang}, ALWAYS include: (1) the native script/spelling, (2) a clear pronunciation guide (e.g., Pinyin + tones for Mandarin Chinese, Kana + Romaji for Japanese, phonetic hints for French/Arabic/Russian), (3) the ${baseLang} meaning, and (4) brief, friendly grammar/pattern callout boxes reinforcing how the phrase works.
-  - Never overwhelm the reader—build confidence gently sentence by sentence while still teaching the chapter's real subject!`;
-    }
-    return `CEFR A0 (ULTRA-SIMPLE READABILITY in ${readingLang}):
-  - Use the simplest possible everyday words and very short, clear sentences (8–14 words on average).
-  - Explain every single unfamiliar term immediately in plain words with concrete examples so anyone can follow effortlessly.`;
+    return `CEFR A0 (ZERO-START LANGUAGE BRIDGE — Explained in ${baseLang}, Learning ${readingLang}):
+  - The reader knows ZERO ${readingLang} right now, yet wants to learn this chapter's actual topic while gently acquiring ${readingLang}.
+  - Write the explanations warmly in **${baseLang}** (the user's System Language), and weave in **${readingLang}** key words, short everyday phrases, and mini-examples tied directly to the chapter's topic.
+  - Whenever introducing ${readingLang}, ALWAYS include: (1) native script/spelling, (2) clear pronunciation guide (e.g., Pinyin + tones for Mandarin Chinese, Kana + Romaji for Japanese, phonetic hints for French/Arabic/Russian), (3) the ${baseLang} meaning, and (4) brief, friendly grammar/pattern callout boxes reinforcing how the phrase works.
+  - Build confidence gently sentence by sentence while teaching the chapter's real subject.`;
   }
 
-  if (cefr === "A1" || cefr === "A2") {
-    if (isLearningNewLanguage) {
-      return `CEFR ${cefr} (GUIDED LEARNER MODE — ${readingLang} with ${baseLang} Support):
-  - Write the main narrative in **${cefr}-level ${readingLang}** using short, clear, high-frequency sentences (${cefr === "A1" ? "very basic vocabulary and present/simple tenses" : "elementary vocabulary and straightforward connectors"}).
-  - Use **${baseLang}** gently for brief inline glosses (in parentheses) of new topic words, pronunciation/Pinyin/Romaji aids where helpful, and 2–3 short "Language & Grammar Note" callout boxes explaining useful patterns from the chapter.`;
-    }
-    return `CEFR ${cefr} (${CEFR_META[cefr].short} in ${readingLang}):
-  - ${CEFR_META[cefr].description} Keep sentences crisp, direct, and easy to read quickly on a tablet.`;
-  }
-
-  if (cefr === "B1" || cefr === "B2") {
-    if (isLearningNewLanguage) {
-      return `CEFR ${cefr} (${CEFR_META[cefr].short} Immersion in ${readingLang}):
-  - Write the chapter in natural **${cefr}-level ${readingLang}** (${CEFR_META[cefr].description}).
-  - Include occasional concise ${baseLang} glosses or callout boxes only for rare technical terms or rich idioms so the reader stays in smooth flow.`;
-    }
-    return `CEFR ${cefr} (${CEFR_META[cefr].short} in ${readingLang}):
+  // A1 through C2: Always written directly in the single selected language at the chosen CEFR level
+  return `CEFR ${cefr} (${CEFR_META[cefr].short} — Written in ${readingLang}):
+  - Write the ENTIRE chapter directly in **${readingLang}** calibrated strictly to **CEFR ${cefr}**.
   - ${CEFR_META[cefr].description}`;
-  }
-
-  // C1 or C2
-  return `CEFR ${cefr} (${CEFR_META[cefr].short} in ${readingLang}):
-  - Write completely in natural, full-strength **${readingLang}**. ${CEFR_META[cefr].description}`;
 }
 
 const PACING_INSTRUCTIONS: Record<PacingStyle, string> = {

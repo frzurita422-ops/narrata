@@ -170,51 +170,38 @@ export function AppSettingsModal({
             </div>
           </div>
 
-          {/* Default Base & Reading Languages + Default CEFR */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-stone-600 mb-1.5">
-                Base / Native Language
-              </label>
-              <select
-                value={promptSettings.nativeLanguage || "English"}
-                onChange={(e) =>
-                  onUpdatePromptSettings({
-                    ...promptSettings,
-                    nativeLanguage: e.target.value,
-                  })
-                }
-                className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-800 focus:border-amber-600 focus:outline-none"
-              >
-                {TOP_LANGUAGES.map((lang) => (
-                  <option key={lang} value={lang}>
-                    {lang}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-stone-600 mb-1.5">
-                Default Reading Language
-              </label>
-              <select
-                value={promptSettings.language}
-                onChange={(e) =>
-                  onUpdatePromptSettings({
-                    ...promptSettings,
-                    language: e.target.value,
-                  })
-                }
-                className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-800 focus:border-amber-600 focus:outline-none"
-              >
-                {TOP_LANGUAGES.map((lang) => (
-                  <option key={lang} value={lang}>
-                    {lang}
-                  </option>
-                ))}
-              </select>
-            </div>
+          {/* System Language (used as the explanation language for A0) */}
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-stone-600 mb-1">
+              System Language (Default: English)
+            </label>
+            <p className="text-[11px] text-stone-500 mb-1.5">
+              Used as your native explanation language whenever you choose CEFR{" "}
+              <strong>A0</strong> to learn another language.
+            </p>
+            <select
+              value={promptSettings.nativeLanguage || "English"}
+              onChange={(e) => {
+                const nextSystem = e.target.value;
+                const nextReading =
+                  promptSettings.cefrLevel === "A0" &&
+                  promptSettings.language === nextSystem
+                    ? TOP_LANGUAGES.find((l) => l !== nextSystem) ?? "Spanish"
+                    : promptSettings.language;
+                onUpdatePromptSettings({
+                  ...promptSettings,
+                  nativeLanguage: nextSystem,
+                  language: nextReading,
+                });
+              }}
+              className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-800 focus:border-amber-600 focus:outline-none"
+            >
+              {TOP_LANGUAGES.map((lang) => (
+                <option key={lang} value={lang}>
+                  {lang}
+                </option>
+              ))}
+            </select>
           </div>
 
           <div>

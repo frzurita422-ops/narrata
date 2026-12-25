@@ -91,6 +91,30 @@ export function ChapterStudio({
     [settings.targetPages]
   );
 
+  const systemLang = settings.nativeLanguage || "English";
+  const isA0 = (settings.cefrLevel || "C1") === "A0";
+  const availableLanguages = useMemo(
+    () =>
+      isA0
+        ? TOP_LANGUAGES.filter((l) => l !== systemLang)
+        : [...TOP_LANGUAGES],
+    [isA0, systemLang]
+  );
+
+  const handleSelectCefr = (lvl: CefrLevel) => {
+    if (lvl === "A0" && settings.language === systemLang) {
+      const firstOther =
+        TOP_LANGUAGES.find((l) => l !== systemLang) ?? "Spanish";
+      onUpdateSettings({
+        ...settings,
+        cefrLevel: lvl,
+        language: firstOther,
+      });
+    } else {
+      update("cefrLevel", lvl);
+    }
+  };
+
   const handleRollRandomNarrator = () => {
     const nextIdx = Math.floor(Math.random() * NARRATORS.length);
     setRandomRollIndex(nextIdx);
@@ -455,7 +479,7 @@ export function ChapterStudio({
                   <button
                     key={lvl}
                     type="button"
-                    onClick={() => update("cefrLevel", lvl)}
+                    onClick={() => handleSelectCefr(lvl)}
                     className={`rounded-xl py-2 text-xs font-bold transition ${
                       (settings.cefrLevel || "C1") === lvl
                         ? "bg-amber-700 text-white shadow-xs"
@@ -472,21 +496,22 @@ export function ChapterStudio({
               {CEFR_META[settings.cefrLevel || "C1"].description}
             </p>
 
-            {settings.language !== (settings.nativeLanguage || "English") &&
-              ["A0", "A1", "A2"].includes(settings.cefrLevel || "C1") && (
-                <div className="mt-2.5 rounded-xl border border-emerald-200 bg-emerald-50/80 px-3 py-2 text-[11px] font-medium text-emerald-900">
-                  <strong>Guided Language-Learning Mode Active:</strong>{" "}
-                  Explains concepts using{" "}
-                  <strong>{settings.nativeLanguage || "English"}</strong> while
-                  gently teaching <strong>{settings.language}</strong> phrases,
-                  pronunciation/script (e.g. Pinyin/Romaji), and beginner
-                  grammar!
-                </div>
-              )}
+            {isA0 && (
+              <div className="mt-2.5 rounded-xl border border-emerald-200 bg-emerald-50/80 px-3 py-2 text-[11px] font-medium text-emerald-900">
+                <strong>A0 Language Bridge Active:</strong> Explained in your
+                System Language (<strong>{systemLang}</strong>) while gently
+                teaching <strong>{settings.language}</strong> phrases,
+                pronunciation/script, and beginner grammar.{" "}
+                <span className="opacity-80">
+                  (Change your System Language in General App Settings to learn{" "}
+                  {systemLang} at A0.)
+                </span>
+              </div>
+            )}
           </div>
 
-          {/* Pacing, Metaphors, Subchapters & Languages */}
-          <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+          {/* Pacing, Metaphors, Subchapters & Language */}
+          <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div>
               <label className="block text-[11px] font-bold uppercase tracking-wider text-stone-500 mb-1.5">
                 Pacing
@@ -557,31 +582,20 @@ export function ChapterStudio({
 
             <div>
               <label className="block text-[11px] font-bold uppercase tracking-wider text-stone-500 mb-1.5">
-                Reading / Practice Lang
+                {isA0 ? "Language to Learn (A0)" : "Language"}
               </label>
               <select
-                value={settings.language}
+                value={
+                  availableLanguages.includes(
+                    settings.language as (typeof TOP_LANGUAGES)[number]
+                  )
+                    ? settings.language
+                    : availableLanguages[0]
+                }
                 onChange={(e) => update("language", e.target.value)}
                 className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-semibold text-stone-800 focus:border-amber-600 focus:outline-none"
               >
-                {TOP_LANGUAGES.map((lang) => (
-                  <option key={lang} value={lang}>
-                    {lang}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-stone-500 mb-1.5">
-                Base / Support Lang
-              </label>
-              <select
-                value={settings.nativeLanguage || "English"}
-                onChange={(e) => update("nativeLanguage", e.target.value)}
-                className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-semibold text-stone-800 focus:border-amber-600 focus:outline-none"
-              >
-                {TOP_LANGUAGES.map((lang) => (
+                {availableLanguages.map((lang) => (
                   <option key={lang} value={lang}>
                     {lang}
                   </option>
