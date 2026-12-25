@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { BOOK_BY_ID } from "@/data/books";
 import { SAMPLE_CHAPTER } from "@/data/sampleChapter";
 import {
+  AppSettings,
   BookChapterOutline,
   BookItem,
   ChapterContent,
@@ -27,6 +28,8 @@ import { LibraryView, SavedChapterSummary } from "@/components/LibraryView";
 import { BookDetailView } from "@/components/BookDetailView";
 import { ChapterStudio } from "@/components/ChapterStudio";
 import { KindleReader } from "@/components/KindleReader";
+import { CreateBookModal } from "@/components/CreateBookModal";
+import { AppSettingsModal } from "@/components/AppSettingsModal";
 
 type AppRoute =
   | { view: "library" }
@@ -45,6 +48,23 @@ export default function NarrataApp() {
   const [state, setState] = useState<UserLibraryState>(DEFAULT_LIBRARY_STATE);
   const [savedChapters, setSavedChapters] = useState<SavedChapterSummary[]>([]);
   const [route, setRoute] = useState<AppRoute>({ view: "library" });
+  const [showCreateBook, setShowCreateBook] = useState(false);
+  const [showAppSettings, setShowAppSettings] = useState(false);
+
+  const bookLookup = useMemo(() => {
+    const map: Record<string, BookItem> = { ...BOOK_BY_ID };
+    for (const cb of state.customBooks) {
+      map[cb.id] = cb;
+    }
+    return map;
+  }, [state.customBooks]);
+
+  // Apply App UI font size cleanly to document root
+  useEffect(() => {
+    if (typeof document !== "undefined") {
+      document.documentElement.style.fontSize = `${state.appSettings.uiFontSize}px`;
+    }
+  }, [state.appSettings.uiFontSize]);
 
   // Hydrate client state + IndexedDB metadata + register Service Worker
   useEffect(() => {
@@ -128,6 +148,41 @@ export default function NarrataApp() {
     },
     []
   );
+
+  const handleToggleBookComplete = useCallback((bookId: string) => {
+    setState((prev) => {
+      const next = { ...prev.completedBooks };
+      if (next[bookId]) delete next[bookId];
+      else next[bookId] = Date.now();
+      return { ...prev, completedBooks: next };
+    });
+  }, []);
+
+  const handleCreateCustomBook = useCallback(
+    (book: BookItem) => {
+      setState((prev) => ({
+        ...prev,
+        customBooks: [book, ...prev.customBooks],
+      }));
+      recordBookOpen(book.id);
+      setRoute({ view: "book", bookId: book.id });
+      window.scrollTo({ top: 0 });
+    },
+    [recordBookOpen]
+  );
+
+  const handleDeleteCustomBook = useCallback((bookId: string) => {
+    setState((prev) => ({
+      ...prev,
+      customBooks: prev.customBooks.filter((b) => b.id !== bookId),
+      favorites: prev.favorites.filter((id) => id !== bookId),
+      history: prev.history.filter((h) => h.bookId !== bookId),
+    }));
+  }, []);
+
+  const handleUpdateAppSettings = useCallback((next: AppSettings) => {
+    setState((prev) => ({ ...prev, appSettings: next }));
+  }, []);
 
   const handleUpdatePromptSettings = useCallback((next: PromptSettings) => {
     setState((prev) => ({ ...prev, promptSettings: next }));
@@ -311,9 +366,9 @@ export default function NarrataApp() {
         highlights={state.highlights}
         initialPageIndex={savedProgress?.pageIndex ?? 0}
         onExit={() => {
-          if (route.returnTo === "book" && BOOK_BY_ID[route.bookId]) {
+          if (route.returnTo === "book" && bookLookup[route.bookId]) {
             setRoute({ view: "book", bookId: route.bookId });
-          } else if (route.returnTo === "studio" && BOOK_BY_ID[route.bookId]) {
+          } else if (route.returnTo === "studio" && bookLookup[route.bookId]) {
             setRoute({
               view: "studio",
               bookId: route.bookId,
@@ -349,7 +404,7 @@ export default function NarrataApp() {
   }
 
   if (route.view === "studio") {
-    const book = BOOK_BY_ID[route.bookId];
+    const book = bookLookup[route.bookId];
     const chapter = book?.chapters.find(
       (c) => c.number === route.chapterNumber
     );
@@ -384,7 +439,7 @@ export default function NarrataApp() {
   }
 
   if (route.view === "book") {
-    const book = BOOK_BY_ID[route.bookId];
+    const book = bookLookup[route.bookId];
     if (book) {
       return (
         <BookDetailView
@@ -414,18 +469,45 @@ export default function NarrataApp() {
   }
 
   return (
-    <LibraryView
-      state={state}
-      savedChapters={savedChapters}
-      onSelectBook={handleSelectBook}
-      onToggleFavorite={handleToggleFavorite}
-      onOpenSavedChapter={(bookId, chNum) =>
-        handleOpenSavedChapter(bookId, chNum, "library")
-      }
-      onDeleteSavedChapter={handleDeleteSavedChapter}
-      onClearAllSavedChapters={handleClearAllSavedChapters}
-      onDeleteHighlight={handleDeleteHighlight}
-      onOpenDemoChapter={handleOpenDemoChapter}
-    />
+    <>
+      <LibraryView
+        state={state}
+        savedChapters={savedChapters}
+        onSelectBook={handleSelectBook}
+        onToggleFavorite={handleToggleFavorite}
+        onToggleBookComplete={handleToggleBookComplete}
+        onDeleteCustomBook={handleDeleteCustomBook}
+        onOpenCreateBook={() => setShowCreateBook(true)}
+        onOpenAppSettings={() => setShowAppSettings(true)}
+        onOpenSavedChapter={(bookId, chNum) =>
+          handleOpenSavedChapter(bookId, chNum, "library")
+        }
+        onDeleteSavedChapter={handleDeleteSavedChapter}
+        onClearAllSavedChapters={handleClearAllSavedChapters}
+        onDeleteHighlight={handleDeleteHighlight}
+        onOpenDemoChapter={handleOpenDemoChapter}
+      />
+
+      {showCreateBook && (
+        <CreateBookModal
+          onClose={() => setShowCreateBook(false)}
+          onCreateBook={handleCreateCustomBook}
+        />
+      )}
+
+      {showAppSettings && (
+        <AppSettingsModal
+          appSettings={state.appSettings}
+          readerSettings={state.readerSettings}
+          promptSettings={state.promptSettings}
+          customBooksCount={state.customBooks.length}
+          savedChaptersCount={savedChapters.length}
+          onUpdateAppSettings={handleUpdateAppSettings}
+          onUpdateReaderSettings={handleUpdateReaderSettings}
+          onUpdatePromptSettings={handleUpdatePromptSettings}
+          onClose={() => setShowAppSettings(false)}
+        />
+      )}
+    </>
   );
 }

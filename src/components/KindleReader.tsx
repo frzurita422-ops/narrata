@@ -28,6 +28,7 @@ import {
 } from "@/types/narrata";
 import { countChapterWords } from "@/lib/jsonSanitizer";
 import { exportHighlightsMarkdown } from "@/lib/storage";
+import { DisplayMathBlock, MathText } from "./MathText";
 
 interface KindleReaderProps {
   chapter: ChapterContent;
@@ -112,6 +113,7 @@ const MARGIN_CLASS = {
 function blockWordWeight(block: ChapterBlock): number {
   if (block.type === "scene_break") return 18;
   if (block.type === "heading") return 30;
+  if (block.type === "math") return 45;
   let words = 0;
   if (block.text) words += block.text.split(/\s+/).filter(Boolean).length;
   if (block.title) words += block.title.split(/\s+/).filter(Boolean).length;
@@ -153,6 +155,7 @@ function paginateBlocks(
 
 function blockToSpeechText(block: ChapterBlock): string {
   if (block.type === "scene_break") return "";
+  if (block.type === "math") return block.label ? `Equation ${block.label}.` : "Displayed mathematical equation.";
   if (block.type === "list") {
     const head = block.title ? `${block.title}. ` : "";
     return head + (block.items ?? []).join(". ");
@@ -160,7 +163,7 @@ function blockToSpeechText(block: ChapterBlock): string {
   if (block.type === "dialogue" && block.speaker) {
     return `${block.speaker} says: ${block.text ?? ""}`;
   }
-  if (block.type === "callout" && block.title) {
+  if ((block.type === "callout" || block.type === "theorem" || block.type === "proof") && block.title) {
     return `${block.title}. ${block.text ?? ""}`;
   }
   return block.text ?? "";
@@ -457,6 +460,62 @@ export function KindleReader({
       );
     }
 
+    if (block.type === "math" && block.latex) {
+      return (
+        <div key={block.id} className={speakingRing}>
+          <DisplayMathBlock latex={block.latex} label={block.label} />
+        </div>
+      );
+    }
+
+    if (block.type === "theorem") {
+      return (
+        <div
+          key={block.id}
+          onClick={handleBlockClick}
+          className={`my-6 cursor-pointer rounded-2xl border-l-4 border-sky-600/80 border p-4 sm:p-5 ${theme.surface} ${theme.border} ${interactiveClass} ${speakingRing}`}
+        >
+          <p className="font-sans text-xs font-bold uppercase tracking-wider text-sky-700 dark:text-sky-400 mb-1.5">
+            {block.title || "Theorem"}
+          </p>
+          <div
+            className="italic"
+            style={{
+              fontSize: `${settings.fontSize}px`,
+              lineHeight: settings.lineHeight,
+            }}
+          >
+            <MathText text={block.text ?? ""} />
+          </div>
+        </div>
+      );
+    }
+
+    if (block.type === "proof") {
+      return (
+        <div
+          key={block.id}
+          onClick={handleBlockClick}
+          className={`my-5 cursor-pointer rounded-xl border-l-2 pl-4 py-1 ${theme.border} ${interactiveClass} ${speakingRing}`}
+          style={{
+            fontSize: `${Math.max(14, settings.fontSize - 1)}px`,
+            lineHeight: settings.lineHeight,
+          }}
+        >
+          <span className={`font-semibold italic mr-2 ${theme.accent}`}>
+            {block.title || "Proof"}.
+          </span>
+          <MathText text={block.text ?? ""} />
+          <span
+            className="ml-2 inline-block align-baseline text-sm opacity-75"
+            title="Q.E.D."
+          >
+            ∎
+          </span>
+        </div>
+      );
+    }
+
     if (block.type === "pullquote") {
       return (
         <blockquote
@@ -468,7 +527,7 @@ export function KindleReader({
             lineHeight: settings.lineHeight,
           }}
         >
-          &ldquo;{block.text}&rdquo;
+          &ldquo;<MathText text={block.text ?? ""} />&rdquo;
         </blockquote>
       );
     }
@@ -493,7 +552,7 @@ export function KindleReader({
               lineHeight: settings.lineHeight,
             }}
           >
-            {block.text}
+            <MathText text={block.text ?? ""} />
           </p>
         </aside>
       );
@@ -519,7 +578,9 @@ export function KindleReader({
             }}
           >
             {(block.items ?? []).map((item, idx) => (
-              <li key={idx}>{item}</li>
+              <li key={idx}>
+                <MathText text={item} />
+              </li>
             ))}
           </ul>
         </div>
@@ -542,7 +603,9 @@ export function KindleReader({
               {block.speaker}:
             </span>
           )}
-          <span>&ldquo;{block.text}&rdquo;</span>
+          <span>
+            &ldquo;<MathText text={block.text ?? ""} />&rdquo;
+          </span>
         </div>
       );
     }
@@ -558,7 +621,7 @@ export function KindleReader({
           lineHeight: settings.lineHeight,
         }}
       >
-        {block.text}
+        <MathText text={block.text ?? ""} />
       </p>
     );
   };

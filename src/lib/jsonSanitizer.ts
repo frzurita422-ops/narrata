@@ -16,6 +16,9 @@ const VALID_BLOCK_TYPES = new Set<ChapterBlockType>([
   "scene_break",
   "list",
   "dialogue",
+  "math",
+  "theorem",
+  "proof",
 ]);
 
 function stripCodeFences(raw: string): string {
@@ -176,6 +179,24 @@ export function parseAndSanitizeChapterJson(
           type,
           title: typeof rb.title === "string" ? rb.title.trim() : undefined,
           items,
+        });
+      }
+      return;
+    }
+
+    if (type === "math") {
+      const latex =
+        typeof rb.latex === "string" && rb.latex.trim()
+          ? rb.latex.trim()
+          : typeof rb.text === "string"
+          ? rb.text.trim()
+          : "";
+      if (latex) {
+        blocks.push({
+          id,
+          type,
+          latex,
+          label: typeof rb.label === "string" ? rb.label.trim() : undefined,
         });
       }
       return;

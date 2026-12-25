@@ -30,6 +30,7 @@ import { getNarratorById, NARRATORS } from "@/lib/narrators";
 import {
   buildChapterGeneratorPrompt,
   estimateWordCount,
+  TOP_LANGUAGES,
 } from "@/lib/promptKit";
 import { parseAndSanitizeChapterJson } from "@/lib/jsonSanitizer";
 
@@ -386,8 +387,8 @@ export function ChapterStudio({
             </div>
           </div>
 
-          {/* Pacing, Metaphors, Language & Extras */}
-          <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-4">
+          {/* Pacing, Metaphors, Subchapters & Language */}
+          <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div>
               <label className="block text-[11px] font-bold uppercase tracking-wider text-stone-500 mb-1.5">
                 Pacing
@@ -436,25 +437,52 @@ export function ChapterStudio({
 
             <div>
               <label className="block text-[11px] font-bold uppercase tracking-wider text-stone-500 mb-1.5">
-                Language
+                Divide Into Subchapters
+              </label>
+              <select
+                value={settings.subchapterCount}
+                onChange={(e) =>
+                  update("subchapterCount", Number(e.target.value))
+                }
+                className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-semibold text-stone-800 focus:border-amber-600 focus:outline-none"
+              >
+                <option value={0}>Auto / Continuous</option>
+                <option value={3}>3 Subchapters (e.g. {chapter.number}.1–{chapter.number}.3)</option>
+                <option value={4}>4 Subchapters (e.g. {chapter.number}.1–{chapter.number}.4)</option>
+                <option value={5}>5 Subchapters (e.g. {chapter.number}.1–{chapter.number}.5)</option>
+                <option value={6}>6 Subchapters (e.g. {chapter.number}.1–{chapter.number}.6)</option>
+                <option value={8}>8 Subchapters (e.g. {chapter.number}.1–{chapter.number}.8)</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-stone-500 mb-1.5">
+                Output Language (Top 12)
               </label>
               <select
                 value={settings.language}
                 onChange={(e) => update("language", e.target.value)}
                 className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-semibold text-stone-800 focus:border-amber-600 focus:outline-none"
               >
-                <option value="English">English</option>
-                <option value="Spanish">Spanish</option>
-                <option value="French">French</option>
-                <option value="German">German</option>
-                <option value="Italian">Italian</option>
-                <option value="Portuguese">Portuguese</option>
-                <option value="Japanese">Japanese</option>
+                {TOP_LANGUAGES.map((lang) => (
+                  <option key={lang} value={lang}>
+                    {lang}
+                  </option>
+                ))}
               </select>
             </div>
           </div>
 
           <div className="mt-4 flex flex-wrap items-center gap-4">
+            <label className="inline-flex items-center gap-2 text-xs font-medium text-stone-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={settings.includeMathLatex}
+                onChange={(e) => update("includeMathLatex", e.target.checked)}
+                className="h-4 w-4 rounded accent-amber-700"
+              />
+              <span>Include Formal Math, Matrices & Proofs (LaTeX / KaTeX)</span>
+            </label>
             <label className="inline-flex items-center gap-2 text-xs font-medium text-stone-700 cursor-pointer">
               <input
                 type="checkbox"

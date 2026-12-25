@@ -4,23 +4,29 @@ import React, { useMemo, useState } from "react";
 import {
   BookMarked,
   BookOpen,
+  BookPlus,
   CheckCircle2,
   Clock,
   Download,
+  GraduationCap,
   Heart,
   Highlighter,
   Search,
+  Settings,
   Sparkles,
   Trash2,
   X,
 } from "lucide-react";
 import { ALL_CATEGORIES, BOOK_BY_ID, BOOK_CATALOG, CATEGORY_COUNTS } from "@/data/books";
+import { CAREER_PATHS } from "@/data/careerPaths";
 import { BookCategory, BookItem, UserLibraryState } from "@/types/narrata";
 import { BookCover } from "./BookCover";
+import { CareerPathsView } from "./CareerPathsView";
 import { exportHighlightsMarkdown, formatBytes } from "@/lib/storage";
 
 export type LibraryTab =
   | "discover"
+  | "careers"
   | "favorites"
   | "history"
   | "saved"
@@ -42,6 +48,10 @@ interface LibraryViewProps {
   savedChapters: SavedChapterSummary[];
   onSelectBook: (book: BookItem) => void;
   onToggleFavorite: (bookId: string) => void;
+  onToggleBookComplete: (bookId: string) => void;
+  onDeleteCustomBook: (bookId: string) => void;
+  onOpenCreateBook: () => void;
+  onOpenAppSettings: () => void;
   onOpenSavedChapter: (bookId: string, chapterNumber: number) => void;
   onDeleteSavedChapter: (key: string) => void;
   onClearAllSavedChapters: () => void;
@@ -56,6 +66,10 @@ export function LibraryView({
   savedChapters,
   onSelectBook,
   onToggleFavorite,
+  onToggleBookComplete,
+  onDeleteCustomBook,
+  onOpenCreateBook,
+  onOpenAppSettings,
   onOpenSavedChapter,
   onDeleteSavedChapter,
   onClearAllSavedChapters,
@@ -91,16 +105,29 @@ export function LibraryView({
     [savedChapters]
   );
 
+  const allBooks = useMemo(
+    () => [...state.customBooks, ...BOOK_CATALOG],
+    [state.customBooks]
+  );
+
+  const bookLookup = useMemo(() => {
+    const map: Record<string, BookItem> = { ...BOOK_BY_ID };
+    for (const cb of state.customBooks) {
+      map[cb.id] = cb;
+    }
+    return map;
+  }, [state.customBooks]);
+
   const filteredBooks = useMemo(() => {
-    let source: BookItem[] = BOOK_CATALOG;
+    let source: BookItem[] = allBooks;
 
     if (activeTab === "favorites") {
       source = state.favorites
-        .map((id) => BOOK_BY_ID[id])
+        .map((id) => bookLookup[id])
         .filter((b): b is BookItem => Boolean(b));
     } else if (activeTab === "history") {
       source = state.history
-        .map((h) => BOOK_BY_ID[h.bookId])
+        .map((h) => bookLookup[h.bookId])
         .filter((b): b is BookItem => Boolean(b));
     }
 
@@ -157,7 +184,7 @@ export function LibraryView({
                   Narrata
                 </h1>
                 <p className="text-[11px] font-medium text-stone-500 mt-0.5">
-                  {BOOK_CATALOG.length.toLocaleString()} Books · {completedTotal}{" "}
+                  {allBooks.length.toLocaleString()} Books · {completedTotal}{" "}
                   Chapters Read
                 </p>
               </div>
@@ -174,7 +201,7 @@ export function LibraryView({
                     setSearchQuery(e.target.value);
                     setVisibleCount(PAGE_SIZE);
                   }}
-                  placeholder="Search 1,042 titles, topics, or themes..."
+                  placeholder={`Search ${allBooks.length.toLocaleString()} titles, math, AI, classics...`}
                   className="w-full rounded-full border border-stone-300/90 bg-white/90 py-2 pl-10 pr-9 text-sm text-stone-800 placeholder:text-stone-400 shadow-xs focus:border-amber-600 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
                 />
                 {searchQuery && (
@@ -189,14 +216,34 @@ export function LibraryView({
               </div>
             </div>
 
-            {/* Demo Reader CTA */}
-            <button
-              onClick={onOpenDemoChapter}
-              className="order-2 sm:order-3 inline-flex items-center gap-1.5 rounded-full bg-amber-700 px-3.5 py-2 text-xs font-semibold text-amber-50 shadow-xs hover:bg-amber-800 active:scale-[0.98] transition"
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              <span>Try Reader</span>
-            </button>
+            {/* Top-Right Actions: New Book, Settings, Try Reader */}
+            <div className="order-2 sm:order-3 flex items-center gap-1.5">
+              <button
+                onClick={onOpenCreateBook}
+                title="Create your own custom book"
+                className="inline-flex items-center gap-1.5 rounded-full border border-stone-300 bg-white px-3 py-2 text-xs font-semibold text-stone-800 shadow-xs hover:bg-stone-50 active:scale-[0.98] transition"
+              >
+                <BookPlus className="h-3.5 w-3.5 text-amber-700" />
+                <span className="hidden md:inline">New Book</span>
+              </button>
+
+              <button
+                onClick={onOpenAppSettings}
+                title="General App Settings"
+                aria-label="General App Settings"
+                className="inline-flex items-center justify-center rounded-full border border-stone-300 bg-white p-2 text-stone-700 shadow-xs hover:bg-stone-50 transition"
+              >
+                <Settings className="h-4 w-4" />
+              </button>
+
+              <button
+                onClick={onOpenDemoChapter}
+                className="inline-flex items-center gap-1.5 rounded-full bg-amber-700 px-3.5 py-2 text-xs font-semibold text-amber-50 shadow-xs hover:bg-amber-800 active:scale-[0.98] transition"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>Try Reader</span>
+              </button>
+            </div>
           </div>
 
           {/* Primary Navigation Tabs */}
@@ -206,8 +253,14 @@ export function LibraryView({
                 {
                   id: "discover",
                   label: "Library",
-                  count: BOOK_CATALOG.length,
+                  count: allBooks.length,
                   icon: BookOpen,
+                },
+                {
+                  id: "careers",
+                  label: "Career Paths",
+                  count: CAREER_PATHS.length,
+                  icon: GraduationCap,
                 },
                 {
                   id: "favorites",
@@ -311,6 +364,15 @@ export function LibraryView({
 
       {/* Main Content Area */}
       <main className="mx-auto max-w-7xl px-4 sm:px-6 pt-5">
+        {/* Career Paths View */}
+        {activeTab === "careers" && (
+          <CareerPathsView
+            state={state}
+            onSelectBook={onSelectBook}
+            onToggleBookComplete={onToggleBookComplete}
+          />
+        )}
+
         {/* Book Grid Views (Discover / Favorites / Recent) */}
         {(activeTab === "discover" ||
           activeTab === "favorites" ||
@@ -364,9 +426,16 @@ export function LibraryView({
               </div>
             ) : (
               <>
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-x-4 gap-y-6">
+                <div
+                  className={
+                    state.appSettings.compactShelf
+                      ? "grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-x-3 gap-y-5"
+                      : "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-x-4 gap-y-6"
+                  }
+                >
                   {displayedBooks.map((book) => {
                     const isFav = state.favorites.includes(book.id);
+                    const isCustom = book.id.startsWith("custom-");
                     const doneCount = completedByBook[book.id] ?? 0;
                     const savedCount = savedByBook[book.id] ?? 0;
 
@@ -383,6 +452,20 @@ export function LibraryView({
                               className="group-hover:-translate-y-1 group-active:scale-[0.98]"
                             />
                           </button>
+
+                          {/* Custom Book Delete Badge */}
+                          {isCustom && (
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onDeleteCustomBook(book.id);
+                              }}
+                              title="Delete custom book"
+                              className="absolute left-2.5 top-2 z-20 flex h-7 w-7 items-center justify-center rounded-full bg-black/50 text-white/90 hover:bg-rose-600 transition"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          )}
 
                           {/* Favorite Heart Badge */}
                           <button

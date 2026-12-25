@@ -5,6 +5,11 @@ import {
   CATEGORY_TOPIC_DECKS,
   CURATED_ECHO_BOOKS,
 } from "./catalogSeeds";
+import {
+  FRONTIER_AND_CLASSIC_BOOKS,
+  FRONTIER_FLAGSHIP_BOOKS,
+} from "./frontierAndClassics";
+import { CAREER_CURRICULUM_BOOKS } from "./careerPaths";
 
 function slugify(input: string): string {
   return input
@@ -35,11 +40,12 @@ function buildSynopsis(
 }
 
 function generateFullCatalog(): BookItem[] {
-  const books: BookItem[] = [...FLAGSHIP_BOOKS];
+  const books: BookItem[] = [...FLAGSHIP_BOOKS, ...FRONTIER_FLAGSHIP_BOOKS];
   const seenIds = new Set<string>(books.map((b) => b.id));
 
-  // 1. Add all 160 curated echo books
-  CURATED_ECHO_BOOKS.forEach((entry, idx) => {
+  // 1. Add all curated echo books + frontier AI, math & classic books
+  const allCurated = [...FRONTIER_AND_CLASSIC_BOOKS, ...CURATED_ECHO_BOOKS];
+  allCurated.forEach((entry, idx) => {
     const deck = CATEGORY_TOPIC_DECKS[entry.category];
     const baseId = `echo-${slugify(entry.title)}`;
     const id = seenIds.has(baseId) ? `${baseId}-${idx}` : baseId;
@@ -102,6 +108,14 @@ function generateFullCatalog(): BookItem[] {
       });
     });
   });
+
+  // 3. Add all 1,000 standardized Career Path curriculum books (25 paths x 40 books)
+  for (const cb of CAREER_CURRICULUM_BOOKS) {
+    if (!seenIds.has(cb.id)) {
+      seenIds.add(cb.id);
+      books.push(cb);
+    }
+  }
 
   return books;
 }

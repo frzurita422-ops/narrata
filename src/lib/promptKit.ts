@@ -37,6 +37,21 @@ const METAPHOR_INSTRUCTIONS: Record<MetaphorDensity, string> = {
     "Rich Imagery & Analogies: Lean into vivid, illuminating metaphors and concrete storytelling comparisons that make every section unforgettable.",
 };
 
+export const TOP_LANGUAGES = [
+  "English",
+  "Spanish",
+  "French",
+  "Portuguese",
+  "German",
+  "Italian",
+  "Mandarin Chinese",
+  "Japanese",
+  "Korean",
+  "Arabic",
+  "Hindi",
+  "Russian",
+] as const;
+
 export function estimateWordCount(targetPages: number): {
   minWords: number;
   targetWords: number;
@@ -78,6 +93,16 @@ export function buildChapterGeneratorPrompt(params: {
   if (settings.includeReflectionPrompts) {
     extras.push(
       `- Include a "reflectionPrompts" array with 2–4 thoughtful reflection or discussion questions.`
+    );
+  }
+  if (settings.subchapterCount > 0) {
+    extras.push(
+      `- SUBCHAPTER STRUCTURE: Divide this chapter cleanly into exactly **${settings.subchapterCount} numbered subchapters** (e.g. "${chapter.number}.1 ...", "${chapter.number}.2 ...", up to "${chapter.number}.${settings.subchapterCount} ...") using "heading" blocks so the reader can progress smoothly section by section.`
+    );
+  }
+  if (settings.includeMathLatex) {
+    extras.push(
+      `- MATHEMATICAL & TEXTBOOK RIGOR (LaTeX ENABLED): Include formal equations, matrices, definitions, theorems, and step-by-step proofs using valid LaTeX! Use inline math wrapped in $...$, standalone equations/matrices in "math" blocks (with "latex" field), formal statements in "theorem" blocks (with "title" and "text"), and rigorous derivations in "proof" blocks. IMPORTANT: Remember to double-escape every LaTeX backslash inside JSON strings (e.g. "\\\\frac{1}{2}", "\\\\begin{pmatrix} a & b \\\\\\\\ c & d \\\\end{pmatrix}", "\\\\forall \\\\epsilon > 0").`
     );
   }
   if (settings.customNote.trim()) {
@@ -183,6 +208,28 @@ Return **ONLY valid, parseable JSON** (no markdown prose outside the JSON, no co
     {
       "id": "b8",
       "type": "scene_break"
+    }${
+      settings.includeMathLatex
+        ? `,
+    {
+      "id": "b9",
+      "type": "theorem",
+      "title": "Theorem 1.1 (Optional Theorem / Lemma / Definition Title)",
+      "text": "Formal statement using inline LaTeX such as $\\\\forall \\\\epsilon > 0, \\\\exists \\\\delta > 0$..."
+    },
+    {
+      "id": "b10",
+      "type": "math",
+      "latex": "\\\\begin{pmatrix} a & b \\\\\\\\ c & d \\\\end{pmatrix} \\\\begin{pmatrix} x \\\\\\\\ y \\\\end{pmatrix} = \\\\begin{pmatrix} ax + by \\\\\\\\ cx + dy \\\\end{pmatrix}",
+      "label": "1.1"
+    },
+    {
+      "id": "b11",
+      "type": "proof",
+      "title": "Proof",
+      "text": "Step-by-step rigorous proof with inline $...$ and display $$...$$ equations..."
+    }`
+        : ""
     }
   ]${
     settings.includeKeyTakeaways

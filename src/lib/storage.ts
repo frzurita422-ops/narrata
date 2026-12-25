@@ -1,4 +1,5 @@
 import {
+  AppSettings,
   ChapterContent,
   ChapterHighlight,
   PromptSettings,
@@ -12,6 +13,13 @@ const DB_NAME = "narrata_chapters_db";
 const DB_VERSION = 1;
 const STORE_NAME = "chapters";
 
+export const DEFAULT_APP_SETTINGS: AppSettings = {
+  uiFontSize: 16,
+  showBookProgress: true,
+  compactShelf: false,
+  autoMarkCompleteOnLastPage: false,
+};
+
 export const DEFAULT_PROMPT_SETTINGS: PromptSettings = {
   narratorId: "harari",
   targetPages: 15,
@@ -20,6 +28,8 @@ export const DEFAULT_PROMPT_SETTINGS: PromptSettings = {
   metaphorDensity: "moderate",
   includeKeyTakeaways: true,
   includeReflectionPrompts: false,
+  includeMathLatex: false,
+  subchapterCount: 4,
   language: "English",
   customNote: "",
 };
@@ -40,12 +50,17 @@ export const DEFAULT_LIBRARY_STATE: UserLibraryState = {
     "book-homo-brief-saga",
     "book-42-rules-political-dominance",
     "book-supremacy-of-the-quantum",
+    "book-baby-rudin-real-analysis",
+    "book-navier-stokes-ai-proof",
   ],
   history: [],
   completedChapters: {},
+  completedBooks: {},
   bookmarks: {},
   highlights: [],
   progress: {},
+  customBooks: [],
+  appSettings: DEFAULT_APP_SETTINGS,
   promptSettings: DEFAULT_PROMPT_SETTINGS,
   readerSettings: DEFAULT_READER_SETTINGS,
 };
@@ -66,9 +81,15 @@ export function loadLibraryState(): UserLibraryState {
         : DEFAULT_LIBRARY_STATE.favorites,
       history: Array.isArray(parsed.history) ? parsed.history : [],
       completedChapters: parsed.completedChapters ?? {},
+      completedBooks: parsed.completedBooks ?? {},
       bookmarks: parsed.bookmarks ?? {},
       highlights: Array.isArray(parsed.highlights) ? parsed.highlights : [],
       progress: parsed.progress ?? {},
+      customBooks: Array.isArray(parsed.customBooks) ? parsed.customBooks : [],
+      appSettings: {
+        ...DEFAULT_APP_SETTINGS,
+        ...(parsed.appSettings ?? {}),
+      },
       promptSettings: {
         ...DEFAULT_PROMPT_SETTINGS,
         ...(parsed.promptSettings ?? {}),

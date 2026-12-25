@@ -69,6 +69,8 @@ export interface PromptSettings {
   metaphorDensity: MetaphorDensity;
   includeKeyTakeaways: boolean;
   includeReflectionPrompts: boolean;
+  includeMathLatex: boolean;
+  subchapterCount: number; // 0 = auto, or 3, 4, 5, 6, 8 numbered subchapters
   language: string;
   customNote: string;
 }
@@ -81,7 +83,10 @@ export type ChapterBlockType =
   | "callout"
   | "scene_break"
   | "list"
-  | "dialogue";
+  | "dialogue"
+  | "math"
+  | "theorem"
+  | "proof";
 
 export interface ChapterBlock {
   id: string;
@@ -90,6 +95,8 @@ export interface ChapterBlock {
   title?: string;
   speaker?: string;
   items?: string[];
+  latex?: string;
+  label?: string;
 }
 
 export interface ChapterContent {
@@ -161,13 +168,23 @@ export interface ReadingProgress {
   updatedAt: number;
 }
 
+export interface AppSettings {
+  uiFontSize: 14 | 16 | 18 | 20;
+  showBookProgress: boolean;
+  compactShelf: boolean;
+  autoMarkCompleteOnLastPage: boolean;
+}
+
 export interface UserLibraryState {
   favorites: string[]; // bookIds
   history: HistoryEntry[];
   completedChapters: Record<string, number>; // chapterKey -> timestamp
+  completedBooks: Record<string, number>; // bookId -> timestamp (for career path tracking)
   bookmarks: Record<string, number[]>; // chapterKey -> page indices
   highlights: ChapterHighlight[];
   progress: Record<string, ReadingProgress>;
+  customBooks: BookItem[];
+  appSettings: AppSettings;
   promptSettings: PromptSettings;
   readerSettings: ReaderSettings;
 }
