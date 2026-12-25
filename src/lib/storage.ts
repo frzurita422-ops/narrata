@@ -52,6 +52,7 @@ export const DEFAULT_READER_SETTINGS: ReaderSettings = {
 
 export const DEFAULT_LIBRARY_STATE: UserLibraryState = {
   favorites: [
+    "book-universal-language-blueprint",
     "book-homo-brief-saga",
     "book-42-rules-political-dominance",
     "book-supremacy-of-the-quantum",
@@ -80,10 +81,21 @@ export function loadLibraryState(): UserLibraryState {
     const raw = window.localStorage.getItem(STATE_KEY);
     if (!raw) return DEFAULT_LIBRARY_STATE;
     const parsed = JSON.parse(raw) as Partial<UserLibraryState>;
+    let favorites = Array.isArray(parsed.favorites)
+      ? parsed.favorites
+      : DEFAULT_LIBRARY_STATE.favorites;
+
+    // One-time seed so returning users also get the Universal Language Blueprint favorited by default
+    const seedFlag = "narrata_seed_universal_lang_fav_v1";
+    if (!window.localStorage.getItem(seedFlag)) {
+      if (!favorites.includes("book-universal-language-blueprint")) {
+        favorites = ["book-universal-language-blueprint", ...favorites];
+      }
+      window.localStorage.setItem(seedFlag, "1");
+    }
+
     return {
-      favorites: Array.isArray(parsed.favorites)
-        ? parsed.favorites
-        : DEFAULT_LIBRARY_STATE.favorites,
+      favorites,
       history: Array.isArray(parsed.history) ? parsed.history : [],
       completedChapters: parsed.completedChapters ?? {},
       completedBooks: parsed.completedBooks ?? {},

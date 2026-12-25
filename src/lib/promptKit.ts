@@ -243,6 +243,11 @@ export function buildChapterGeneratorPrompt(params: {
       `- CODE BOXES (OFF): Do NOT ask about programming languages or code snippets in your follow-up questions unless the chapter itself is explicitly about coding.`
     );
   }
+  if (book.category === "Language Learning") {
+    extras.push(
+      `- LANGUAGE-LEARNING BOOK MODE: This book belongs to Narrata's dedicated Language Learning shelf. Make Chapter ${chapter.number} genuinely practical and immersive for acquiring **${readingLang}** at **CEFR ${cefr}**—include natural everyday dialogues ("dialogue" blocks), clear pronunciation/script tips (Pinyin/Romaji/phonetics where relevant), concise grammar pattern callouts ("callout" blocks), and high-frequency phrases the reader can immediately speak and remember.`
+    );
+  }
   if (settings.customNote.trim()) {
     extras.push(`- User's Custom Instruction: ${settings.customNote.trim()}`);
   }
@@ -266,7 +271,7 @@ export function buildChapterGeneratorPrompt(params: {
 0. HOW THIS WEBSITE WORKS & REQUIRED TWO-STEP WORKFLOW
 ================================================================
 ABOUT THE PLATFORM (NARRATA):
-The user is using **Narrata**, a personal Kindle-style tablet reading app. Narrata imports a **downloadable \`.json\` chapter file** that you create and renders it into a paginated e-book (with numbered subchapters, pullquotes, callout boxes, bullet lists, code boxes, LaTeX/KaTeX equations & proofs, key takeaways, reflection prompts, inline highlights, and Text-to-Speech).
+The user is using **Narrata**, a personal Kindle-style tablet reading web app with 5,100+ books across 17 categories (including 25 structured Career Paths, a dedicated Language Learning section, and custom user-created books—plus a Full Catalog JSON export in Settings). Narrata imports a **downloadable \`.json\` chapter file** that you create and renders it into a paginated e-book with numbered subchapters, pullquotes, callout boxes, bullet lists, dialogues, styled code boxes, offline KaTeX LaTeX equations & proofs, key takeaways, reflection prompts, exact-phrase inline highlights, bookmarks, chapter completion tracking, offline IndexedDB saving, and Text-to-Speech.
 
 STEP 1 — ASK FOLLOW-UP QUESTIONS FIRST:
 Before generating the chapter, ask the user **3–4 brief, high-value follow-up questions** to tailor this chapter to their exact preferences (for example: specific sub-topics, examples, or emphasis).${followUpGuard} STOP after asking those questions and wait for the user's reply.

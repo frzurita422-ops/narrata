@@ -14,7 +14,8 @@ export type BookCategory =
   | "Fantasy & Myth"
   | "Cooking & Craft"
   | "Health & Longevity"
-  | "Art, Design & Music";
+  | "Art, Design & Music"
+  | "Language Learning";
 
 export type CoverStyle =
   | "classic-band"
