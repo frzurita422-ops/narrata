@@ -1,0 +1,74 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+    --font-serif: var(--font-lora), Georgia, Cambria, serif;
+    --font-editorial: var(--font-newsreader), Georgia, serif;
+  }
+
+  html {
+    -webkit-tap-highlight-color: transparent;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    overscroll-behavior-y: contain;
+  }
+}
+
+/* Tactile book cover spine & subtle linen finish */
+.book-cover-spine {
+  background: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0.28) 0%,
+    rgba(255, 255, 255, 0.14) 5%,
+    rgba(0, 0, 0, 0.14) 9%,
+    rgba(255, 255, 255, 0.04) 13%,
+    transparent 20%
+  );
+}
+
+.book-cover-sheen {
+  background: radial-gradient(
+    circle at 80% 15%,
+    rgba(255, 255, 255, 0.13) 0%,
+    transparent 55%
+  );
+}
+
+.font-reader-serif {
+  font-family: var(--font-lora), Georgia, "Times New Roman", serif;
+}
+
+.font-reader-editorial {
+  font-family: var(--font-newsreader), Georgia, serif;
+}
+
+.font-reader-sans {
+  font-family: var(--font-inter), system-ui, -apple-system, sans-serif;
+}
+
+.font-reader-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* Custom subtle scrollbars for tablet & desktop */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(120, 113, 108, 0.28);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(120, 113, 108, 0.45);
+}
