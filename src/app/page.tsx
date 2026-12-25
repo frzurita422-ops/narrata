@@ -291,8 +291,14 @@ export default function NarrataApp() {
       note?: string
     ) => {
       setState((prev) => {
+        const cleanExcerpt = excerpt.trim();
         const withoutSame = prev.highlights.filter(
-          (h) => !(h.chapterKey === chapterKey && h.blockId === blockId)
+          (h) =>
+            !(
+              h.chapterKey === chapterKey &&
+              h.blockId === blockId &&
+              h.excerpt.trim().toLowerCase() === cleanExcerpt.toLowerCase()
+            )
         );
         return {
           ...prev,
@@ -303,7 +309,7 @@ export default function NarrataApp() {
               bookTitle,
               chapterTitle,
               blockId,
-              excerpt,
+              excerpt: cleanExcerpt,
               note,
               color,
               createdAt: Date.now(),
@@ -509,7 +515,7 @@ export default function NarrataApp() {
           appSettings={state.appSettings}
           readerSettings={state.readerSettings}
           promptSettings={state.promptSettings}
-          customBooksCount={state.customBooks.length}
+          customBooks={state.customBooks}
           savedChaptersCount={savedChapters.length}
           onUpdateAppSettings={handleUpdateAppSettings}
           onUpdateReaderSettings={handleUpdateReaderSettings}

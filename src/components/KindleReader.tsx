@@ -198,8 +198,16 @@ export function KindleReader({
   const [showDrawer, setShowDrawer] = useState(false);
   const [showTtsBar, setShowTtsBar] = useState(false);
 
-  // Highlight composer state
-  const [selectedBlock, setSelectedBlock] = useState<ChapterBlock | null>(null);
+  // Exact-phrase selection & highlight composer state
+  const [liveSelection, setLiveSelection] = useState<{
+    blockId: string;
+    excerpt: string;
+  } | null>(null);
+  const [editingHighlight, setEditingHighlight] = useState<{
+    existingId?: string;
+    blockId: string;
+    excerpt: string;
+  } | null>(null);
   const [highlightColor, setHighlightColor] = useState<HighlightColor>("amber");
   const [highlightNote, setHighlightNote] = useState("");
 
@@ -232,13 +240,78 @@ export function KindleReader({
     [highlights, chapterKey]
   );
 
-  const highlightByBlockId = useMemo(() => {
-    const map: Record<string, ChapterHighlight> = {};
+  const highlightsByBlockId = useMemo(() => {
+    const map: Record<string, ChapterHighlight[]> = {};
     for (const h of chapterHighlights) {
-      map[h.blockId] = h;
+      if (!map[h.blockId]) map[h.blockId] = [];
+      map[h.blockId].push(h);
     }
     return map;
   }, [chapterHighlights]);
+
+  const isDarkTheme = settings.theme === "slate" || settings.theme === "oled";
+
+  // Detect exact text selection inside any chapter block (works on tablet touch & desktop mouse)
+  useEffect(() => {
+    const checkSelection = () => {
+      if (typeof window === "undefined") return;
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed) {
+        setLiveSelection(null);
+        return;
+      }
+      const raw = sel.toString().replace(/\s+/g, " ").trim();
+      if (raw.length < 2) {
+        setLiveSelection(null);
+        return;
+      }
+      let node: Node | null = sel.anchorNode;
+      while (node && node.nodeType !== 1) {
+        node = node.parentNode;
+      }
+      const el = (node as HTMLElement | null)?.closest?.("[data-block-id]");
+      const blockId = el?.getAttribute("data-block-id");
+      if (!blockId) {
+        setLiveSelection(null);
+        return;
+      }
+      setLiveSelection({ blockId, excerpt: raw });
+    };
+
+    document.addEventListener("selectionchange", checkSelection);
+    return () => {
+      document.removeEventListener("selectionchange", checkSelection);
+    };
+  }, []);
+
+  const handleQuickHighlight = (color: HighlightColor) => {
+    if (!liveSelection) return;
+    onAddHighlight(liveSelection.blockId, liveSelection.excerpt, color);
+    window.getSelection()?.removeAllRanges();
+    setLiveSelection(null);
+  };
+
+  const openNoteModalForSelection = () => {
+    if (!liveSelection) return;
+    setEditingHighlight({
+      blockId: liveSelection.blockId,
+      excerpt: liveSelection.excerpt,
+    });
+    setHighlightColor("amber");
+    setHighlightNote("");
+    window.getSelection()?.removeAllRanges();
+    setLiveSelection(null);
+  };
+
+  const openEditExistingHighlight = (h: ChapterHighlight) => {
+    setEditingHighlight({
+      existingId: h.id,
+      blockId: h.blockId,
+      excerpt: h.excerpt,
+    });
+    setHighlightColor(h.color);
+    setHighlightNote(h.note ?? "");
+  };
 
   // Report reading progress
   useEffect(() => {
@@ -400,40 +473,12 @@ export function KindleReader({
 
   const isCurrentBookmarked = bookmarks.includes(safePageIndex);
 
-  const highlightBgClass = (color: HighlightColor) => {
-    const dark = settings.theme === "slate" || settings.theme === "oled";
-    if (dark) {
-      return {
-        amber: "bg-amber-500/20 border-l-2 border-amber-400 pl-3 rounded-r-lg",
-        sage: "bg-emerald-500/20 border-l-2 border-emerald-400 pl-3 rounded-r-lg",
-        sky: "bg-sky-500/20 border-l-2 border-sky-400 pl-3 rounded-r-lg",
-        rose: "bg-rose-500/20 border-l-2 border-rose-400 pl-3 rounded-r-lg",
-      }[color];
-    }
-    return {
-      amber: "bg-amber-200/55 border-l-2 border-amber-500 pl-3 rounded-r-lg",
-      sage: "bg-emerald-200/50 border-l-2 border-emerald-500 pl-3 rounded-r-lg",
-      sky: "bg-sky-200/50 border-l-2 border-sky-500 pl-3 rounded-r-lg",
-      rose: "bg-rose-200/50 border-l-2 border-rose-500 pl-3 rounded-r-lg",
-    }[color];
-  };
-
   const renderBlock = (block: ChapterBlock) => {
     const isSpeaking = speakingBlockId === block.id;
-    const existingHighlight = highlightByBlockId[block.id];
-    const interactiveClass = existingHighlight
-      ? highlightBgClass(existingHighlight.color)
-      : "";
+    const blockHighlights = highlightsByBlockId[block.id] ?? [];
     const speakingRing = isSpeaking
       ? "ring-2 ring-amber-500/70 rounded-xl px-2.5 py-1.5 -mx-2.5 transition-all"
       : "";
-
-    const handleBlockClick = () => {
-      if (block.type === "scene_break" || block.type === "heading") return;
-      setSelectedBlock(block);
-      setHighlightColor(existingHighlight?.color ?? "amber");
-      setHighlightNote(existingHighlight?.note ?? "");
-    };
 
     if (block.type === "scene_break") {
       return (
@@ -472,8 +517,8 @@ export function KindleReader({
       return (
         <div
           key={block.id}
-          onClick={handleBlockClick}
-          className={`my-6 cursor-pointer rounded-2xl border-l-4 border-sky-600/80 border p-4 sm:p-5 ${theme.surface} ${theme.border} ${interactiveClass} ${speakingRing}`}
+          data-block-id={block.id}
+          className={`my-6 rounded-2xl border-l-4 border-sky-600/80 border p-4 sm:p-5 ${theme.surface} ${theme.border} ${speakingRing}`}
         >
           <p className="font-sans text-xs font-bold uppercase tracking-wider text-sky-700 dark:text-sky-400 mb-1.5">
             {block.title || "Theorem"}
@@ -485,7 +530,12 @@ export function KindleReader({
               lineHeight: settings.lineHeight,
             }}
           >
-            <MathText text={block.text ?? ""} />
+            <MathText
+              text={block.text ?? ""}
+              highlights={blockHighlights}
+              isDark={isDarkTheme}
+              onClickHighlight={openEditExistingHighlight}
+            />
           </div>
         </div>
       );
@@ -495,8 +545,8 @@ export function KindleReader({
       return (
         <div
           key={block.id}
-          onClick={handleBlockClick}
-          className={`my-5 cursor-pointer rounded-xl border-l-2 pl-4 py-1 ${theme.border} ${interactiveClass} ${speakingRing}`}
+          data-block-id={block.id}
+          className={`my-5 rounded-xl border-l-2 pl-4 py-1 ${theme.border} ${speakingRing}`}
           style={{
             fontSize: `${Math.max(14, settings.fontSize - 1)}px`,
             lineHeight: settings.lineHeight,
@@ -505,7 +555,12 @@ export function KindleReader({
           <span className={`font-semibold italic mr-2 ${theme.accent}`}>
             {block.title || "Proof"}.
           </span>
-          <MathText text={block.text ?? ""} />
+          <MathText
+            text={block.text ?? ""}
+            highlights={blockHighlights}
+            isDark={isDarkTheme}
+            onClickHighlight={openEditExistingHighlight}
+          />
           <span
             className="ml-2 inline-block align-baseline text-sm opacity-75"
             title="Q.E.D."
@@ -520,14 +575,21 @@ export function KindleReader({
       return (
         <blockquote
           key={block.id}
-          onClick={handleBlockClick}
-          className={`my-6 cursor-pointer border-l-4 border-amber-600/80 pl-5 italic ${theme.text} ${interactiveClass} ${speakingRing}`}
+          data-block-id={block.id}
+          className={`my-6 border-l-4 border-amber-600/80 pl-5 italic ${theme.text} ${speakingRing}`}
           style={{
             fontSize: `${Math.round(settings.fontSize * 1.08)}px`,
             lineHeight: settings.lineHeight,
           }}
         >
-          &ldquo;<MathText text={block.text ?? ""} />&rdquo;
+          &ldquo;
+          <MathText
+            text={block.text ?? ""}
+            highlights={blockHighlights}
+            isDark={isDarkTheme}
+            onClickHighlight={openEditExistingHighlight}
+          />
+          &rdquo;
         </blockquote>
       );
     }
@@ -536,8 +598,8 @@ export function KindleReader({
       return (
         <aside
           key={block.id}
-          onClick={handleBlockClick}
-          className={`my-6 cursor-pointer rounded-2xl border p-4 sm:p-5 ${theme.surface} ${theme.border} ${interactiveClass} ${speakingRing}`}
+          data-block-id={block.id}
+          className={`my-6 rounded-2xl border p-4 sm:p-5 ${theme.surface} ${theme.border} ${speakingRing}`}
         >
           {block.title && (
             <p
@@ -552,7 +614,12 @@ export function KindleReader({
               lineHeight: settings.lineHeight,
             }}
           >
-            <MathText text={block.text ?? ""} />
+            <MathText
+              text={block.text ?? ""}
+              highlights={blockHighlights}
+              isDark={isDarkTheme}
+              onClickHighlight={openEditExistingHighlight}
+            />
           </p>
         </aside>
       );
@@ -562,8 +629,8 @@ export function KindleReader({
       return (
         <div
           key={block.id}
-          onClick={handleBlockClick}
-          className={`my-5 cursor-pointer ${interactiveClass} ${speakingRing}`}
+          data-block-id={block.id}
+          className={`my-5 ${speakingRing}`}
         >
           {block.title && (
             <p className={`mb-2 font-semibold ${theme.accent}`}>
@@ -579,7 +646,12 @@ export function KindleReader({
           >
             {(block.items ?? []).map((item, idx) => (
               <li key={idx}>
-                <MathText text={item} />
+                <MathText
+                  text={item}
+                  highlights={blockHighlights}
+                  isDark={isDarkTheme}
+                  onClickHighlight={openEditExistingHighlight}
+                />
               </li>
             ))}
           </ul>
@@ -591,8 +663,8 @@ export function KindleReader({
       return (
         <div
           key={block.id}
-          onClick={handleBlockClick}
-          className={`my-4 cursor-pointer pl-4 border-l-2 ${theme.border} ${interactiveClass} ${speakingRing}`}
+          data-block-id={block.id}
+          className={`my-4 pl-4 border-l-2 ${theme.border} ${speakingRing}`}
           style={{
             fontSize: `${settings.fontSize}px`,
             lineHeight: settings.lineHeight,
@@ -604,7 +676,14 @@ export function KindleReader({
             </span>
           )}
           <span>
-            &ldquo;<MathText text={block.text ?? ""} />&rdquo;
+            &ldquo;
+            <MathText
+              text={block.text ?? ""}
+              highlights={blockHighlights}
+              isDark={isDarkTheme}
+              onClickHighlight={openEditExistingHighlight}
+            />
+            &rdquo;
           </span>
         </div>
       );
@@ -614,14 +693,19 @@ export function KindleReader({
     return (
       <p
         key={block.id}
-        onClick={handleBlockClick}
-        className={`mb-5 cursor-pointer transition-colors ${interactiveClass} ${speakingRing}`}
+        data-block-id={block.id}
+        className={`mb-5 transition-colors ${speakingRing}`}
         style={{
           fontSize: `${settings.fontSize}px`,
           lineHeight: settings.lineHeight,
         }}
       >
-        <MathText text={block.text ?? ""} />
+        <MathText
+          text={block.text ?? ""}
+          highlights={blockHighlights}
+          isDark={isDarkTheme}
+          onClickHighlight={openEditExistingHighlight}
+        />
       </p>
     );
   };
@@ -1007,7 +1091,8 @@ export function KindleReader({
                 </div>
               )}
               <p className={`mt-4 text-[11px] font-sans ${theme.muted}`}>
-                Tip: Tap any paragraph to highlight or add a margin note.
+                Tip: Select any word or phrase to highlight only that exact text
+                or add a margin note.
                 {settings.layout === "paginated"
                   ? " Swipe left/right to turn pages."
                   : ""}
@@ -1157,11 +1242,64 @@ export function KindleReader({
         </div>
       </footer>
 
-      {/* Paragraph Highlight & Note Modal */}
-      {selectedBlock && (
+      {/* Floating Exact-Selection Highlight Bar (Tablet & Desktop) */}
+      {liveSelection && !editingHighlight && (
+        <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-40 w-[92vw] max-w-md rounded-2xl border border-stone-700/40 bg-stone-900/95 px-4 py-2.5 text-white shadow-2xl backdrop-blur-md">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-semibold text-stone-300">
+                Highlight:
+              </span>
+              {(
+                [
+                  { id: "amber", cls: "bg-amber-400" },
+                  { id: "sage", cls: "bg-emerald-400" },
+                  { id: "sky", cls: "bg-sky-400" },
+                  { id: "rose", cls: "bg-rose-400" },
+                ] as { id: HighlightColor; cls: string }[]
+              ).map((c) => (
+                <button
+                  key={c.id}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => handleQuickHighlight(c.id)}
+                  className={`h-6 w-6 rounded-full ${c.cls} hover:scale-110 active:scale-95 transition`}
+                  aria-label={`Highlight selection in ${c.id}`}
+                />
+              ))}
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={openNoteModalForSelection}
+                className="rounded-lg bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-amber-200 hover:bg-white/25 transition"
+              >
+                + Note
+              </button>
+              <button
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  window.getSelection()?.removeAllRanges();
+                  setLiveSelection(null);
+                }}
+                className="rounded-lg p-1 text-stone-400 hover:text-white"
+                aria-label="Dismiss selection bar"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+          <p className="mt-1 text-[10px] text-stone-400 truncate italic">
+            &ldquo;{liveSelection.excerpt}&rdquo;
+          </p>
+        </div>
+      )}
+
+      {/* Exact-Phrase Highlight & Note Modal */}
+      {editingHighlight && (
         <div
           className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 p-4 backdrop-blur-xs"
-          onClick={() => setSelectedBlock(null)}
+          onClick={() => setEditingHighlight(null)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -1173,7 +1311,7 @@ export function KindleReader({
                 <h3 className="text-sm font-bold">Highlight & Note</h3>
               </div>
               <button
-                onClick={() => setSelectedBlock(null)}
+                onClick={() => setEditingHighlight(null)}
                 className="rounded-full p-1 text-stone-400 hover:text-stone-700"
               >
                 <X className="h-4 w-4" />
@@ -1181,7 +1319,7 @@ export function KindleReader({
             </div>
 
             <p className="mt-3 rounded-xl bg-stone-100 p-3 text-xs italic text-stone-700 line-clamp-3">
-              &ldquo;{blockToSpeechText(selectedBlock)}&rdquo;
+              &ldquo;{editingHighlight.excerpt}&rdquo;
             </p>
 
             <div className="mt-4 flex items-center gap-2">
@@ -1215,11 +1353,11 @@ export function KindleReader({
             />
 
             <div className="mt-4 flex items-center justify-between gap-2">
-              {highlightByBlockId[selectedBlock.id] ? (
+              {editingHighlight.existingId ? (
                 <button
                   onClick={() => {
-                    onDeleteHighlight(highlightByBlockId[selectedBlock.id].id);
-                    setSelectedBlock(null);
+                    onDeleteHighlight(editingHighlight.existingId!);
+                    setEditingHighlight(null);
                   }}
                   className="inline-flex items-center gap-1 rounded-xl border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50"
                 >
@@ -1233,12 +1371,12 @@ export function KindleReader({
               <button
                 onClick={() => {
                   onAddHighlight(
-                    selectedBlock.id,
-                    blockToSpeechText(selectedBlock),
+                    editingHighlight.blockId,
+                    editingHighlight.excerpt,
                     highlightColor,
                     highlightNote.trim() || undefined
                   );
-                  setSelectedBlock(null);
+                  setEditingHighlight(null);
                 }}
                 className="rounded-xl bg-stone-900 px-4 py-2 text-xs font-semibold text-amber-50 hover:bg-stone-800"
               >

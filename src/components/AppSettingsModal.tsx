@@ -1,20 +1,23 @@
 "use client";
 
 import React from "react";
-import { Settings, X } from "lucide-react";
+import { Download, Settings, X } from "lucide-react";
 import {
   AppSettings,
+  BookItem,
   PromptSettings,
   ReaderSettings,
   ReaderTheme,
 } from "@/types/narrata";
 import { TOP_LANGUAGES } from "@/lib/promptKit";
+import { BOOK_CATALOG } from "@/data/books";
+import { CAREER_PATHS } from "@/data/careerPaths";
 
 interface AppSettingsModalProps {
   appSettings: AppSettings;
   readerSettings: ReaderSettings;
   promptSettings: PromptSettings;
-  customBooksCount: number;
+  customBooks: BookItem[];
   savedChaptersCount: number;
   onUpdateAppSettings: (next: AppSettings) => void;
   onUpdateReaderSettings: (next: ReaderSettings) => void;
@@ -26,13 +29,44 @@ export function AppSettingsModal({
   appSettings,
   readerSettings,
   promptSettings,
-  customBooksCount,
+  customBooks,
   savedChaptersCount,
   onUpdateAppSettings,
   onUpdateReaderSettings,
   onUpdatePromptSettings,
   onClose,
 }: AppSettingsModalProps) {
+  const handleDownloadCatalog = () => {
+    const allBooks = [...customBooks, ...BOOK_CATALOG];
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      app: "Narrata — Personal Kindle Studio",
+      totalBooks: allBooks.length,
+      totalCareerPaths: CAREER_PATHS.length,
+      careerPaths: CAREER_PATHS,
+      books: allBooks.map((b) => ({
+        id: b.id,
+        title: b.title,
+        subtitle: b.subtitle,
+        byline: b.byline,
+        category: b.category,
+        yearTag: b.yearTag,
+        synopsis: b.synopsis,
+        tags: b.tags,
+        chapterCount: b.chapters.length,
+        chapters: b.chapters,
+      })),
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: "application/json;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `narrata-full-catalog-${allBooks.length}-books.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
   return (
     <div
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-3 sm:p-5 backdrop-blur-xs"
@@ -221,9 +255,31 @@ export function AppSettingsModal({
             </label>
           </div>
 
+          {/* Download Full Catalog */}
+          <div className="rounded-2xl border border-stone-200 bg-white p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-bold text-stone-900">
+                  Export Full Library Catalog
+                </p>
+                <p className="text-[11px] text-stone-500 mt-0.5">
+                  Download all {(BOOK_CATALOG.length + customBooks.length).toLocaleString()} books, Tables of Contents, and {CAREER_PATHS.length} Career Paths as a single JSON file.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleDownloadCatalog}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-amber-800 active:scale-[0.98] transition"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span>Download Catalog (.json)</span>
+              </button>
+            </div>
+          </div>
+
           {/* Device Stats */}
           <div className="rounded-2xl bg-stone-200/60 px-4 py-3 text-xs text-stone-600 flex items-center justify-between">
-            <span>Custom Books Created: <strong>{customBooksCount}</strong></span>
+            <span>Custom Books Created: <strong>{customBooks.length}</strong></span>
             <span>Offline Chapters Saved: <strong>{savedChaptersCount}</strong></span>
           </div>
         </div>

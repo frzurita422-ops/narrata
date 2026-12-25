@@ -42,12 +42,127 @@ function extractJsonEnvelope(raw: string): string {
 
 function repairCommonLlmJsonGlitches(input: string): string {
   let s = input;
-  // Normalize smart quotes ONLY when used as JSON structural quotes or safely leave inner ones
   // Replace BOM / zero-width chars
   s = s.replace(/^\uFEFF/, "").replace(/[\u200B-\u200D]/g, "");
   // Remove trailing commas before } or ]
   s = s.replace(/,\s*([}\]])/g, "$1");
   return s;
+}
+
+/**
+ * Character-by-character JSON string repair:
+ * - Escapes raw unescaped newlines/tabs inside JSON strings
+ * - Fixes invalid single backslashes (e.g., LaTeX \frac, \alpha, \begin) inside strings
+ */
+function repairStringInternals(input: string): string {
+  let out = "";
+  let inString = false;
+  for (let i = 0; i < input.length; i++) {
+    const ch = input[i];
+    if (!inString) {
+      if (ch === '"') inString = true;
+      out += ch;
+      continue;
+    }
+
+    // Inside a JSON string literal
+    if (ch === "\\") {
+      const next = input[i + 1];
+      if (!next) {
+        out += "\\\\";
+        continue;
+      }
+      // Valid JSON escape sequences: ", \, /, b, f, n, r, t, uXXXX
+      if (
+        next === '"' ||
+        next === "\\" ||
+        next === "/" ||
+        next === "b" ||
+        next === "f" ||
+        next === "n" ||
+        next === "r" ||
+        next === "t"
+      ) {
+        out += ch + next;
+        i++;
+      } else if (
+        next === "u" &&
+        /^[0-9a-fA-F]{4}$/.test(input.slice(i + 2, i + 6))
+      ) {
+        out += input.slice(i, i + 6);
+        i += 5;
+      } else {
+        // Invalid escape (common with LaTeX like \frac, \alpha, \sigma) -> double-escape it
+        out += "\\\\" + next;
+        i++;
+      }
+      continue;
+    }
+
+    if (ch === '"') {
+      inString = false;
+      out += ch;
+      continue;
+    }
+
+    if (ch === "\n") {
+      out += "\\n";
+      continue;
+    }
+    if (ch === "\r") {
+      continue;
+    }
+    if (ch === "\t") {
+      out += "\\t";
+      continue;
+    }
+
+    out += ch;
+  }
+  return out;
+}
+
+/**
+ * Attempts to recover a truncated AI JSON response by closing open arrays/objects
+ * after the last cleanly completed block object.
+ */
+function tryRecoverTruncatedJson(input: string): string | null {
+  const repaired = repairCommonLlmJsonGlitches(repairStringInternals(input));
+  const lastCompleteBlockEnd = repaired.lastIndexOf("}");
+  if (lastCompleteBlockEnd === -1) return null;
+
+  let slice = repaired.slice(0, lastCompleteBlockEnd + 1);
+  // Strip any trailing comma before closing
+  slice = slice.replace(/,\s*$/, "");
+
+  // Count open brackets/braces outside strings
+  const stack: string[] = [];
+  let inStr = false;
+  for (let i = 0; i < slice.length; i++) {
+    const c = slice[i];
+    if (inStr) {
+      if (c === "\\") {
+        i++;
+        continue;
+      }
+      if (c === '"') inStr = false;
+      continue;
+    }
+    if (c === '"') inStr = true;
+    else if (c === "{") stack.push("}");
+    else if (c === "[") stack.push("]");
+    else if (c === "}" || c === "]") {
+      if (stack.length > 0 && stack[stack.length - 1] === c) {
+        stack.pop();
+      }
+    }
+  }
+
+  if (inStr) slice += '"';
+  while (stack.length > 0) {
+    slice += stack.pop();
+  }
+  return repairCommonLlmJsonGlitches(slice);
 }
 
 export function countChapterWords(chapter: ChapterContent): number {
@@ -90,25 +205,55 @@ export function parseAndSanitizeChapterJson(
   candidate = repairCommonLlmJsonGlitches(candidate);
 
   let parsed: unknown;
-  try {
-    parsed = JSON.parse(candidate);
-  } catch (err) {
-    // Second-pass attempt: replace curly quotes around keys/values
+  const parseAttempts: Array<{ label?: string; fn: () => unknown }> = [
+    { fn: () => JSON.parse(candidate) },
+    {
+      label: "Automatically repaired unescaped newlines or LaTeX backslashes.",
+      fn: () =>
+        JSON.parse(repairCommonLlmJsonGlitches(repairStringInternals(candidate))),
+    },
+    {
+      label: "Automatically fixed smart quotes and escape sequences.",
+      fn: () => {
+        const curlyFixed = candidate
+          .replace(/[\u201C\u201D]/g, '"')
+          .replace(/[\u2018\u2019]/g, "'");
+        return JSON.parse(
+          repairCommonLlmJsonGlitches(repairStringInternals(curlyFixed))
+        );
+      },
+    },
+    {
+      label:
+        "Recovered a truncated AI response—all completed paragraphs were preserved.",
+      fn: () => {
+        const recovered = tryRecoverTruncatedJson(candidate);
+        if (!recovered) throw new Error("Unrecoverable");
+        return JSON.parse(recovered);
+      },
+    },
+  ];
+
+  let lastErr: unknown = null;
+  for (const attempt of parseAttempts) {
     try {
-      const curlyFixed = candidate
-        .replace(/[\u201C\u201D]/g, '"')
-        .replace(/[\u2018\u2019]/g, "'");
-      parsed = JSON.parse(repairCommonLlmJsonGlitches(curlyFixed));
-      warnings.push("Automatically fixed smart quotes in the JSON.");
-    } catch {
-      const msg = err instanceof Error ? err.message : "Invalid JSON syntax";
-      return {
-        ok: false,
-        error: `Could not parse JSON: ${msg}. Make sure the AI finished generating the entire JSON object.`,
-        warnings,
-        wordCount: 0,
-      };
+      parsed = attempt.fn();
+      if (attempt.label) warnings.push(attempt.label);
+      lastErr = null;
+      break;
+    } catch (e) {
+      lastErr = e;
     }
+  }
+
+  if (lastErr) {
+    const msg = lastErr instanceof Error ? lastErr.message : "Invalid JSON syntax";
+    return {
+      ok: false,
+      error: `Could not parse JSON: ${msg}. Ask the AI to write and attach a validated .json file using json.dump().`,
+      warnings,
+      wordCount: 0,
+    };
   }
 
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
