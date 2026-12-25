@@ -1,6 +1,7 @@
 import {
   BookChapterOutline,
   BookItem,
+  CefrLevel,
   DifficultyLevel,
   MetaphorDensity,
   NarratorProfile,
@@ -8,16 +9,110 @@ import {
   PromptSettings,
 } from "@/types/narrata";
 
-const DIFFICULTY_INSTRUCTIONS: Record<DifficultyLevel, string> = {
+const DEPTH_INSTRUCTIONS: Record<DifficultyLevel, string> = {
   accessible:
-    "Beginner / Accessible: Explain every concept from scratch in plain, vivid everyday language. Zero unexplained jargon; prioritize intuitive clarity and warm flow.",
+    "Accessible Depth: Introduce core ideas from first principles with intuitive everyday explanations and zero assumed background.",
   general:
-    "General Intelligent Reader: Assume curiosity and strong reading comprehension, like a bestselling non-fiction book or prestige magazine feature. Define specialized terms gracefully in context.",
+    "General Reader Depth: Intelligent, engaging depth like a bestselling non-fiction book or prestige magazine feature. Define specialized concepts naturally in context.",
   deep:
-    "Deep Dive: Go beneath surface summaries into mechanisms, nuances, edge cases, historical/practical context, and rich conceptual connections.",
+    "Deep Dive Depth: Go beneath surface summaries into underlying mechanisms, nuances, edge cases, historical/practical context, and rich structural connections.",
   scholarly:
-    "Scholarly / Expert: Rigorous analytical depth, precise terminology, nuanced counterarguments, and sophisticated synthesis—while still faithfully preserving the chosen narrator's voice.",
+    "Scholarly / Expert Depth: Rigorous analytical precision, nuanced counterarguments, formal frameworks, and advanced synthesis—while still matching the chosen language level and narrator voice.",
 };
+
+export const CEFR_META: Record<
+  CefrLevel,
+  { label: string; short: string; description: string }
+> = {
+  A0: {
+    label: "A0 · Zero-Start",
+    short: "Absolute Beginner",
+    description:
+      "Assumes zero prior knowledge of the reading language. Explains the topic in your Base Language while gently introducing simple words, phrases, pronunciation/script (e.g. Pinyin/Romaji), and beginner grammar.",
+  },
+  A1: {
+    label: "A1 · Beginner",
+    short: "Very Simple",
+    description:
+      "Very short, crystal-clear sentences and high-frequency everyday words, with gentle inline translations and grammar notes when practicing a new language.",
+  },
+  A2: {
+    label: "A2 · Elementary",
+    short: "Simple & Clear",
+    description:
+      "Clear, concrete everyday prose with straightforward sentence structures and light glosses for any tricky expressions.",
+  },
+  B1: {
+    label: "B1 · Intermediate",
+    short: "Comfortable",
+    description:
+      "Smooth, readable everyday prose—avoids obscure vocabulary and dense academic phrasing so it is effortless to follow.",
+  },
+  B2: {
+    label: "B2 · Upper-Int.",
+    short: "Fluent & Engaging",
+    description:
+      "Natural, fluent prose with varied sentence rhythm and clear explanations of nuanced concepts.",
+  },
+  C1: {
+    label: "C1 · Advanced",
+    short: "Standard Book",
+    description:
+      "Normal full-strength native book prose—rich, articulate, and nuanced like a published print book.",
+  },
+  C2: {
+    label: "C2 · Mastery",
+    short: "Literary Peak",
+    description:
+      "Peak lexical richness, subtle rhetorical artistry, complex cadence, and literary sophistication.",
+  },
+};
+
+function buildLanguageAndCefrInstruction(
+  cefr: CefrLevel,
+  readingLang: string,
+  baseLang: string
+): string {
+  const isLearningNewLanguage =
+    readingLang.trim().toLowerCase() !== baseLang.trim().toLowerCase();
+
+  if (cefr === "A0") {
+    if (isLearningNewLanguage) {
+      return `CEFR A0 (ABSOLUTE BEGINNER LANGUAGE BRIDGE — ${baseLang} → ${readingLang}):
+  - The reader knows ZERO ${readingLang} right now, yet wants to learn this chapter's actual topic while gently starting to acquire ${readingLang}.
+  - Write the primary explanations warmly in **${baseLang}**, and weave in **${readingLang}** key words, short everyday phrases, and mini-dialogues tied directly to the chapter's topic.
+  - Whenever introducing ${readingLang}, ALWAYS include: (1) the native script/spelling, (2) a clear pronunciation guide (e.g., Pinyin + tones for Mandarin Chinese, Kana + Romaji for Japanese, phonetic hints for French/Arabic/Russian), (3) the ${baseLang} meaning, and (4) brief, friendly grammar/pattern callout boxes reinforcing how the phrase works.
+  - Never overwhelm the reader—build confidence gently sentence by sentence while still teaching the chapter's real subject!`;
+    }
+    return `CEFR A0 (ULTRA-SIMPLE READABILITY in ${readingLang}):
+  - Use the simplest possible everyday words and very short, clear sentences (8–14 words on average).
+  - Explain every single unfamiliar term immediately in plain words with concrete examples so anyone can follow effortlessly.`;
+  }
+
+  if (cefr === "A1" || cefr === "A2") {
+    if (isLearningNewLanguage) {
+      return `CEFR ${cefr} (GUIDED LEARNER MODE — ${readingLang} with ${baseLang} Support):
+  - Write the main narrative in **${cefr}-level ${readingLang}** using short, clear, high-frequency sentences (${cefr === "A1" ? "very basic vocabulary and present/simple tenses" : "elementary vocabulary and straightforward connectors"}).
+  - Use **${baseLang}** gently for brief inline glosses (in parentheses) of new topic words, pronunciation/Pinyin/Romaji aids where helpful, and 2–3 short "Language & Grammar Note" callout boxes explaining useful patterns from the chapter.`;
+    }
+    return `CEFR ${cefr} (${CEFR_META[cefr].short} in ${readingLang}):
+  - ${CEFR_META[cefr].description} Keep sentences crisp, direct, and easy to read quickly on a tablet.`;
+  }
+
+  if (cefr === "B1" || cefr === "B2") {
+    if (isLearningNewLanguage) {
+      return `CEFR ${cefr} (${CEFR_META[cefr].short} Immersion in ${readingLang}):
+  - Write the chapter in natural **${cefr}-level ${readingLang}** (${CEFR_META[cefr].description}).
+  - Include occasional concise ${baseLang} glosses or callout boxes only for rare technical terms or rich idioms so the reader stays in smooth flow.`;
+    }
+    return `CEFR ${cefr} (${CEFR_META[cefr].short} in ${readingLang}):
+  - ${CEFR_META[cefr].description}`;
+  }
+
+  // C1 or C2
+  return `CEFR ${cefr} (${CEFR_META[cefr].short} in ${readingLang}):
+  - Write completely in natural, full-strength **${readingLang}**. ${CEFR_META[cefr].description}`;
+}
 
 const PACING_INSTRUCTIONS: Record<PacingStyle, string> = {
   brisk:
@@ -57,16 +152,12 @@ export function estimateWordCount(targetPages: number): {
   targetWords: number;
   maxWords: number;
 } {
-  // ~260 words per Kindle tablet page
   const targetWords = Math.round(targetPages * 260);
   const minWords = Math.round(targetWords * 0.88);
   const maxWords = Math.round(targetWords * 1.15);
   return { minWords, targetWords, maxWords };
 }
 
-/**
- * Dynamic subchapter options scaled to the user's chosen target page length (5–50 pages).
- */
 export function getSubchapterOptionsForPages(targetPages: number): {
   recommended: number;
   options: number[];
@@ -94,11 +185,14 @@ export function buildChapterGeneratorPrompt(params: {
     settings.targetPages
   );
 
+  const readingLang = settings.language || "English";
+  const baseLang = settings.nativeLanguage || "English";
+  const cefr: CefrLevel = settings.cefrLevel || "C1";
+
   const { recommended } = getSubchapterOptionsForPages(settings.targetPages);
   const effectiveSubchapters =
     settings.subchapterCount > 0 ? settings.subchapterCount : recommended;
 
-  // Keep TOC concise if a book has 40+ chapters (show surrounding context + full range)
   const tocLines =
     book.chapters.length <= 24
       ? book.chapters.map(
@@ -139,7 +233,20 @@ export function buildChapterGeneratorPrompt(params: {
   }
   if (settings.includeMathLatex) {
     extras.push(
-      `- FORMAL MATH & PROOFS (PRIORITY): Include rigorous equations, matrices, definitions, theorems, and step-by-step proofs using valid LaTeX via inline $...$, display $$...$$, "math" blocks, "theorem" blocks, and "proof" blocks (rendered offline by KaTeX).`
+      `- FORMAL MATH & PROOFS (ENABLED): Include rigorous equations, matrices, definitions, theorems, and step-by-step proofs using valid LaTeX via inline $...$, display $$...$$, "math" blocks, "theorem" blocks, and "proof" blocks (rendered offline by KaTeX).`
+    );
+  } else {
+    extras.push(
+      `- FORMAL MATH & PROOFS (OFF): Formal LaTeX/proof mode is NOT enabled. Do NOT ask about mathematical proofs or LaTeX in your follow-up questions, and avoid unnecessary equations.`
+    );
+  }
+  if (settings.includeCodeBlocks) {
+    extras.push(
+      `- CODE BOXES & SYNTAX WALKTHROUGHS (ENABLED): Use "code" blocks (with "language", "title", "code", and optional "caption") to show clean, runnable, well-commented code examples and explain syntax step by step.`
+    );
+  } else {
+    extras.push(
+      `- CODE BOXES (OFF): Do NOT ask about programming languages or code snippets in your follow-up questions unless the chapter itself is explicitly about coding.`
     );
   }
   if (settings.customNote.trim()) {
@@ -153,20 +260,27 @@ export function buildChapterGeneratorPrompt(params: {
     .slice(0, 32);
   const targetFilename = `${safeSlug || "narrata"}-ch${chapter.number}.json`;
 
+  const followUpGuard =
+    !settings.includeMathLatex && !settings.includeCodeBlocks
+      ? ` (Stay strictly relevant to the chapter topic—do NOT ask about math proofs, LaTeX, or programming code since those options are turned off.)`
+      : !settings.includeMathLatex
+      ? ` (Do NOT ask about formal math proofs or LaTeX since that option is turned off.)`
+      : "";
+
   const workflowSection = settings.askFollowUpQuestions
     ? `================================================================
 0. HOW THIS WEBSITE WORKS & REQUIRED TWO-STEP WORKFLOW
 ================================================================
 ABOUT THE PLATFORM (NARRATA):
-The user is using **Narrata**, a personal Kindle-style tablet reading app. Narrata imports a **downloadable \`.json\` chapter file** that you create and renders it into a paginated e-book (with numbered subchapters, pullquotes, callout boxes, bullet lists, LaTeX/KaTeX equations & proofs, key takeaways, reflection prompts, inline highlights, and Text-to-Speech).
+The user is using **Narrata**, a personal Kindle-style tablet reading app. Narrata imports a **downloadable \`.json\` chapter file** that you create and renders it into a paginated e-book (with numbered subchapters, pullquotes, callout boxes, bullet lists, code boxes, LaTeX/KaTeX equations & proofs, key takeaways, reflection prompts, inline highlights, and Text-to-Speech).
 
 STEP 1 — ASK FOLLOW-UP QUESTIONS FIRST:
-Before generating the chapter, ask the user **3–4 brief, high-value follow-up questions** to tailor this chapter to their exact preferences (for example: specific sub-topics, depth, examples, or emphasis). STOP after asking those questions and wait for the user's reply.
+Before generating the chapter, ask the user **3–4 brief, high-value follow-up questions** to tailor this chapter to their exact preferences (for example: specific sub-topics, examples, or emphasis).${followUpGuard} STOP after asking those questions and wait for the user's reply.
 
 STEP 2 — GENERATE & RETURN AN ACTUAL DOWNLOADABLE \`.json\` FILE (CRITICAL!):
 Once the user replies to your follow-up questions, DO NOT just dump raw JSON text into the chat if you have file-creation or code-execution tools!
 1. **USE YOUR CODE / FILE-GENERATION TOOL (e.g., Python)** to construct the chapter dictionary and write it to a real downloadable file named \`${targetFilename}\` using \`json.dump(..., ensure_ascii=False, indent=2)\`.
-2. **VALIDATE THE FILE** before returning it by running \`json.load()\` on \`${targetFilename}\` to guarantee 100% valid JSON with zero syntax errors, zero unescaped quotes, and zero broken LaTeX escapes.
+2. **VALIDATE THE FILE** before returning it by running \`json.load()\` on \`${targetFilename}\` to guarantee 100% valid JSON with zero syntax errors, zero unescaped quotes, and zero broken escapes.
 3. **RETURN THE DOWNLOADABLE FILE LINK/ATTACHMENT** for \`${targetFilename}\` directly in the chat so the user can download and upload it straight into Narrata on their tablet.
 4. *(ONLY if your chat platform truly has no file-export or code-execution tool)*: output a single, complete, strictly valid raw JSON object in one code block—never truncated, never summarized, and never with placeholders like "...rest of chapter...".
 5. Write the **entire, unabridged chapter** to the full requested length (~${targetWords.toLocaleString()} words / ${settings.targetPages} Kindle pages).`
@@ -181,7 +295,40 @@ REQUIRED FILE OUTPUT (CRITICAL!):
 2. *(ONLY if your platform truly has no file-export tool)*: output a single, complete, strictly valid raw JSON object in one code block with ZERO prose before or after.
 3. Write the **entire, unabridged chapter** to the full requested length (~${targetWords.toLocaleString()} words / ${settings.targetPages} Kindle pages)—never truncate or use placeholders.`;
 
-  return `You are a master book author generating a single, complete, publication-grade chapter as a **strict JSON object** for the **Narrata** Kindle-style reading app.
+  const optionalToolkitLines: string[] = [];
+  if (settings.includeCodeBlocks) {
+    optionalToolkitLines.push(
+      `- "code": Styled monospace code box with "language" (e.g. "python", "typescript", "sql", "rust"), optional "title" (e.g. "Example 1: Binary Search"), "code" (with \\n newlines), and optional "caption" explaining the snippet.`
+    );
+  }
+  if (settings.includeMathLatex) {
+    optionalToolkitLines.push(
+      `- "math": Standalone KaTeX display equation, derivation, or matrix ("latex" + optional equation "label" like "1.1").`,
+      `- "theorem": Formal Theorem / Lemma / Proposition / Definition box ("title" + "text" with inline LaTeX).`,
+      `- "proof": Formal Proof block ("title" + "text" with inline/display LaTeX and automatic Q.E.D. tombstone ∎).`
+    );
+  }
+
+  const optionalSchemaBlocks: string[] = [];
+  if (settings.includeCodeBlocks) {
+    optionalSchemaBlocks.push(`    {
+      "id": "b8",
+      "type": "code",
+      "language": "python",
+      "title": "Example 1.1 — Clean Illustrated Code",
+      "code": "def greet(name: str) -> str:\\n    return f'Hello, {name}!'",
+      "caption": "Brief explanation of what this code demonstrates."
+    }`);
+  }
+  if (settings.includeMathLatex) {
+    optionalSchemaBlocks.push(
+      `    { "id": "b9", "type": "theorem", "title": "Theorem 1.1", "text": "Formal statement using inline LaTeX $\\\\forall \\\\epsilon > 0, \\\\exists \\\\delta > 0$." }`,
+      `    { "id": "b10", "type": "math", "latex": "\\\\begin{pmatrix} a & b \\\\\\\\ c & d \\\\end{pmatrix} \\\\begin{pmatrix} x \\\\\\\\ y \\\\end{pmatrix} = \\\\begin{pmatrix} ax + by \\\\\\\\ cx + dy \\\\end{pmatrix}", "label": "1.1" }`,
+      `    { "id": "b11", "type": "proof", "title": "Proof", "text": "Step-by-step rigorous proof..." }`
+    );
+  }
+
+  return `You are a master book author generating a single, complete, publication-grade chapter as a **strict JSON file** for the **Narrata** Kindle-style reading app.
 
 ${workflowSection}
 
@@ -211,43 +358,38 @@ Adopt the **narration style, speech patterns, sentence cadence, and storytelling
 
 STRICT TOPIC-LOCK RULE (NON-NEGOTIABLE):
 ${narrator.antiDriftGuardrail}
-Stay 100% faithful to the actual subject of Chapter ${chapter.number} ("${chapter.title}"). Never imitate the author's real-world subject matter unless this chapter is actually about that subject—emulate ONLY how they think, structure explanations, pace sentences, and speak to the reader.
+Stay 100% faithful to the actual subject of Chapter ${chapter.number} ("${chapter.title}"). Emulate ONLY how ${narrator.name} thinks, structures explanations, paces sentences, and speaks to the reader.
 
 ================================================================
-3. LENGTH, DIFFICULTY & READING CALIBRATION
+3. LENGTH, TOPIC DEPTH & READING COMPREHENSION LEVEL (CEFR)
 ================================================================
-- Target Length: **${settings.targetPages} Kindle pages** (~${targetWords.toLocaleString()} words; acceptable range ${minWords.toLocaleString()}–${maxWords.toLocaleString()} words). Do NOT summarize or cut corners—write a full, deeply readable chapter that genuinely fulfills the requested length.
-- Difficulty Level: ${DIFFICULTY_INSTRUCTIONS[settings.difficulty]}
+- Target Length: **${settings.targetPages} Kindle pages** (~${targetWords.toLocaleString()} words; acceptable range ${minWords.toLocaleString()}–${maxWords.toLocaleString()} words).
+- Topic Depth (How deep into the subject): ${DEPTH_INSTRUCTIONS[settings.difficulty]}
+- Reading Comprehension / Language Level (CEFR ${cefr}):
+  ${buildLanguageAndCefrInstruction(cefr, readingLang, baseLang)}
 - Pacing: ${PACING_INSTRUCTIONS[settings.pacing]}
 - Metaphor Density: ${METAPHOR_INSTRUCTIONS[settings.metaphorDensity]}
-- Output Language: ${settings.language || "English"}
 ${extras.join("\n")}
 
 ================================================================
 4. NARRATA READER UI TOOLKIT AT YOUR DISPOSAL
 ================================================================
-Narrata's Kindle reader natively renders ALL of the following rich editorial & textbook components—use them thoughtfully so the chapter reads like a beautifully typeset book rather than a plain wall of text:
+Narrata's Kindle reader natively renders ALL of the following rich editorial components—use them thoughtfully so the chapter reads like a beautifully typeset book:
 - "epigraph": Opening chapter quote + optional attribution.
 - "heading": Numbered subchapter titles (e.g., "${chapter.number}.1 ...").
-- "paragraph": Primary narrative prose (70–140 words per paragraph for tablet readability). Supports inline LaTeX ($...$) and display LaTeX ($$...$$) anywhere!
+- "paragraph": Primary narrative prose (70–140 words per paragraph for comfortable tablet reading).
 - "pullquote": Standout quotable insight highlighted with a left accent bar.
-- "callout": Styled concept box with "title" and "text" (great for side notes, rules of thumb, historical miniatures, or definitions).
+- "callout": Styled concept box with "title" and "text" (great for side notes, rules of thumb, vocabulary/grammar notes, or definitions).
 - "list": Bullet-point breakdown with optional "title" and "items" array.
-- "dialogue": Spoken exchange or thought-experiment voice with optional "speaker" and "text".
+- "dialogue": Spoken exchange or conversational practice with optional "speaker" and "text".
 - "scene_break": Elegant visual divider between major shifts.
-- "math": Standalone KaTeX display equation, derivation, or matrix ("latex" + optional equation "label" like "1.1").
-- "theorem": Formal Theorem / Lemma / Proposition / Definition box ("title" + "text" with inline LaTeX).
-- "proof": Formal Proof block ("title" + "text" with inline/display LaTeX and automatic Q.E.D. tombstone ∎).
+${optionalToolkitLines.join("\n")}
 - "keyTakeaways": End-of-chapter bullet summary card.
 - "reflectionPrompts": End-of-chapter reflection questions card.
-
-NOTE ON LaTeX IN JSON: Whenever you use LaTeX (inline $...$, display $$...$$, or "math" blocks), ALWAYS double-escape backslashes inside JSON strings (e.g. "\\\\frac{1}{2}", "\\\\int_0^\\\\infty", "\\\\begin{pmatrix} a & b \\\\\\\\ c & d \\\\end{pmatrix}", "\\\\forall \\\\epsilon > 0").
 
 ================================================================
 5. REQUIRED JSON SCHEMA
 ================================================================
-When generating the final chapter, output **ONLY valid, parseable JSON** (no trailing commas, no comments):
-
 {
   "schemaVersion": "1.0",
   "bookId": "${book.id}",
@@ -256,22 +398,23 @@ When generating the final chapter, output **ONLY valid, parseable JSON** (no tra
   "chapterTitle": "${chapter.title.replace(/"/g, '\\"')}",
   "narratorStyle": "${narrator.name}",
   "estimatedPages": ${settings.targetPages},
-  "difficulty": "${settings.difficulty}",
+  "difficulty": "${settings.difficulty} (${cefr})",
   "epigraph": {
     "quote": "A short, evocative epigraph fitting this chapter",
     "attribution": "Optional source or thematic note"
   },
   "blocks": [
     { "id": "b1", "type": "heading", "text": "${chapter.number}.1 Opening Subchapter Title" },
-    { "id": "b2", "type": "paragraph", "text": "Opening prose in the exact voice of ${narrator.name}..." },
+    { "id": "b2", "type": "paragraph", "text": "Opening prose in the exact voice of ${narrator.name} at CEFR ${cefr}..." },
     { "id": "b3", "type": "pullquote", "text": "A standout, memorable insight from this section." },
-    { "id": "b4", "type": "callout", "title": "Concept Box Title", "text": "A crisp aside, rule of thumb, or concrete illustration." },
+    { "id": "b4", "type": "callout", "title": "Concept / Grammar Note", "text": "A crisp aside, vocabulary tip, or concrete illustration." },
     { "id": "b5", "type": "list", "title": "Key Points", "items": ["First point", "Second point", "Third point"] },
-    { "id": "b6", "type": "dialogue", "speaker": "Optional Speaker", "text": "Illustrative line or thought experiment." },
-    { "id": "b7", "type": "scene_break" },
-    { "id": "b8", "type": "theorem", "title": "Optional Theorem / Principle", "text": "Use when math/logic rigor fits, e.g. $\\\\forall \\\\epsilon > 0, \\\\exists \\\\delta > 0$." },
-    { "id": "b9", "type": "math", "latex": "\\\\begin{pmatrix} a & b \\\\\\\\ c & d \\\\end{pmatrix} \\\\begin{pmatrix} x \\\\\\\\ y \\\\end{pmatrix} = \\\\begin{pmatrix} ax + by \\\\\\\\ cx + dy \\\\end{pmatrix}", "label": "1.1" },
-    { "id": "b10", "type": "proof", "title": "Proof", "text": "Optional rigorous derivation when mathematical proof is relevant." }
+    { "id": "b6", "type": "dialogue", "speaker": "Optional Speaker", "text": "Illustrative line or practice dialogue." },
+    { "id": "b7", "type": "scene_break" }${
+      optionalSchemaBlocks.length > 0
+        ? `,\n${optionalSchemaBlocks.join(",\n")}`
+        : ""
+    }
   ]${
     settings.includeKeyTakeaways
       ? `,
@@ -286,10 +429,10 @@ When generating the final chapter, output **ONLY valid, parseable JSON** (no tra
 }
 
 ================================================================
-6. QUALITY CHECKLIST BEFORE OUTPUTTING JSON
+6. QUALITY CHECKLIST BEFORE RETURNING THE FILE
 ================================================================
 1. Give every block a unique sequential "id" ("b1", "b2", "b3"...).
-2. Keep ~75–85% of the chapter as immersive "paragraph" prose so it reads like a real book, punctuated tastefully with subchapters, pullquotes, callouts, bullet lists, and math/proof blocks where they genuinely illuminate the topic.
-3. Escape all quotes (\\") and LaTeX backslashes (\\\\) cleanly.
-4. Meet the target length of ~${targetWords.toLocaleString()} words (${settings.targetPages} Kindle pages) thoroughly.`;
+2. Keep ~75–85% of the chapter as immersive "paragraph" prose punctuated tastefully with subchapters, pullquotes, callouts, bullet lists${settings.includeCodeBlocks ? ", and code boxes" : ""}${settings.includeMathLatex ? ", and LaTeX math/proofs" : ""}.
+3. Meet the full target length of ~${targetWords.toLocaleString()} words (${settings.targetPages} Kindle pages) thoroughly.
+4. Generate and validate \`${targetFilename}\` via \`json.dump()\` / \`json.load()\` and return the downloadable \`.json\` file directly.`;
 }

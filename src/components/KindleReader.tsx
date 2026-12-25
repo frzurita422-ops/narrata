@@ -4,9 +4,12 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   ArrowLeft,
   Bookmark,
+  Check,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Code2,
+  Copy,
   Download,
   Highlighter,
   Pause,
@@ -114,6 +117,10 @@ function blockWordWeight(block: ChapterBlock): number {
   if (block.type === "scene_break") return 18;
   if (block.type === "heading") return 30;
   if (block.type === "math") return 45;
+  if (block.type === "code") {
+    const lines = (block.code ?? block.text ?? "").split("\n").length;
+    return Math.max(45, lines * 12);
+  }
   let words = 0;
   if (block.text) words += block.text.split(/\s+/).filter(Boolean).length;
   if (block.title) words += block.title.split(/\s+/).filter(Boolean).length;
@@ -156,6 +163,9 @@ function paginateBlocks(
 function blockToSpeechText(block: ChapterBlock): string {
   if (block.type === "scene_break") return "";
   if (block.type === "math") return block.label ? `Equation ${block.label}.` : "Displayed mathematical equation.";
+  if (block.type === "code") {
+    return `${block.title ? `${block.title}. ` : ""}${block.caption ?? "Code example."}`;
+  }
   if (block.type === "list") {
     const head = block.title ? `${block.title}. ` : "";
     return head + (block.items ?? []).join(". ");
@@ -210,6 +220,7 @@ export function KindleReader({
   } | null>(null);
   const [highlightColor, setHighlightColor] = useState<HighlightColor>("amber");
   const [highlightNote, setHighlightNote] = useState("");
+  const [copiedCodeId, setCopiedCodeId] = useState<string | null>(null);
 
   // Text-to-Speech state
   const [ttsStatus, setTtsStatus] = useState<"idle" | "playing" | "paused">(
@@ -509,6 +520,66 @@ export function KindleReader({
       return (
         <div key={block.id} className={speakingRing}>
           <DisplayMathBlock latex={block.latex} label={block.label} />
+        </div>
+      );
+    }
+
+    if (block.type === "code" && (block.code || block.text)) {
+      const codeStr = block.code ?? block.text ?? "";
+      const isCopied = copiedCodeId === block.id;
+      return (
+        <div
+          key={block.id}
+          data-block-id={block.id}
+          className={`my-6 overflow-hidden rounded-2xl border border-stone-700/60 bg-[#14171f] text-stone-100 shadow-sm font-sans ${speakingRing}`}
+        >
+          <div className="flex items-center justify-between gap-2 border-b border-stone-700/60 bg-[#1b202b] px-4 py-2 text-xs">
+            <div className="flex items-center gap-2 min-w-0">
+              <Code2 className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+              <span className="font-semibold text-stone-200 truncate">
+                {block.title || "Code Example"}
+              </span>
+              {block.language && (
+                <span className="rounded-md bg-white/10 px-2 py-0.5 text-[10px] font-mono uppercase tracking-wider text-amber-300">
+                  {block.language}
+                </span>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                navigator.clipboard?.writeText(codeStr).catch(() => {});
+                setCopiedCodeId(block.id);
+                setTimeout(() => setCopiedCodeId(null), 1800);
+              }}
+              className="inline-flex items-center gap-1 rounded-lg bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-stone-200 hover:bg-white/20 transition shrink-0"
+            >
+              {isCopied ? (
+                <>
+                  <Check className="h-3 w-3 text-emerald-400" />
+                  <span>Copied</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="h-3 w-3" />
+                  <span>Copy</span>
+                </>
+              )}
+            </button>
+          </div>
+          <pre className="overflow-x-auto p-4 font-mono text-[13px] leading-relaxed text-emerald-100/95">
+            <code>{codeStr}</code>
+          </pre>
+          {block.caption && (
+            <div className="border-t border-stone-700/60 bg-[#191d27] px-4 py-2.5 text-xs leading-relaxed text-stone-300">
+              <MathText
+                text={block.caption}
+                highlights={blockHighlights}
+                isDark={true}
+                onClickHighlight={openEditExistingHighlight}
+              />
+            </div>
+          )}
         </div>
       );
     }

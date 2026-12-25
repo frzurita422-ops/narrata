@@ -19,6 +19,7 @@ const VALID_BLOCK_TYPES = new Set<ChapterBlockType>([
   "math",
   "theorem",
   "proof",
+  "code",
 ]);
 
 function stripCodeFences(raw: string): string {
@@ -342,6 +343,28 @@ export function parseAndSanitizeChapterJson(
           type,
           latex,
           label: typeof rb.label === "string" ? rb.label.trim() : undefined,
+        });
+      }
+      return;
+    }
+
+    if (type === "code") {
+      const code =
+        typeof rb.code === "string" && rb.code.trim()
+          ? rb.code
+          : typeof rb.text === "string"
+          ? rb.text
+          : "";
+      if (code.trim()) {
+        blocks.push({
+          id,
+          type,
+          code,
+          language:
+            typeof rb.language === "string" ? rb.language.trim() : "text",
+          title: typeof rb.title === "string" ? rb.title.trim() : undefined,
+          caption:
+            typeof rb.caption === "string" ? rb.caption.trim() : undefined,
         });
       }
       return;

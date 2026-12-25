@@ -58,21 +58,25 @@ export interface NarratorProfile {
 }
 
 export type DifficultyLevel = "accessible" | "general" | "deep" | "scholarly";
+export type CefrLevel = "A0" | "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
 export type PacingStyle = "brisk" | "balanced" | "immersive";
 export type MetaphorDensity = "light" | "moderate" | "rich";
 
 export interface PromptSettings {
   narratorId: string; // narrator id or "random"
   targetPages: number; // 5 to 50
-  difficulty: DifficultyLevel;
+  difficulty: DifficultyLevel; // Topic Depth
+  cefrLevel: CefrLevel; // Language & Reading Comprehension Level (A0–C2)
+  nativeLanguage: string; // Base / explanation language (default: English)
   pacing: PacingStyle;
   metaphorDensity: MetaphorDensity;
   includeKeyTakeaways: boolean;
   includeReflectionPrompts: boolean;
   includeMathLatex: boolean;
+  includeCodeBlocks: boolean;
   askFollowUpQuestions: boolean;
   subchapterCount: number; // 0 = auto (scales with length), or explicit count
-  language: string;
+  language: string; // Reading / target practice language
   customNote: string;
 }
 
@@ -87,7 +91,8 @@ export type ChapterBlockType =
   | "dialogue"
   | "math"
   | "theorem"
-  | "proof";
+  | "proof"
+  | "code";
 
 export interface ChapterBlock {
   id: string;
@@ -98,6 +103,9 @@ export interface ChapterBlock {
   items?: string[];
   latex?: string;
   label?: string;
+  code?: string;
+  language?: string;
+  caption?: string;
 }
 
 export interface ChapterContent {

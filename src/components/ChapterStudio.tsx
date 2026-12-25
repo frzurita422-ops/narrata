@@ -21,6 +21,7 @@ import {
 import {
   BookChapterOutline,
   BookItem,
+  CefrLevel,
   ChapterContent,
   DifficultyLevel,
   MetaphorDensity,
@@ -30,6 +31,7 @@ import {
 import { getNarratorById, NARRATORS } from "@/lib/narrators";
 import {
   buildChapterGeneratorPrompt,
+  CEFR_META,
   estimateWordCount,
   getSubchapterOptionsForPages,
   TOP_LANGUAGES,
@@ -406,10 +408,10 @@ export function ChapterStudio({
               </div>
             </div>
 
-            {/* Difficulty Picker */}
+            {/* Topic Depth Picker */}
             <div className="rounded-2xl border border-stone-200 bg-stone-50/70 p-4">
               <label className="text-xs font-bold uppercase tracking-wider text-stone-600">
-                Difficulty & Depth
+                Topic Depth (Subject Rigor)
               </label>
               <div className="mt-2.5 grid grid-cols-2 gap-2">
                 {(
@@ -436,8 +438,55 @@ export function ChapterStudio({
             </div>
           </div>
 
-          {/* Pacing, Metaphors, Subchapters & Language */}
-          <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {/* Reading Comprehension & Language Proficiency Level (CEFR A0–C2) */}
+          <div className="mt-4 rounded-2xl border border-stone-200 bg-stone-50/70 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="text-xs font-bold uppercase tracking-wider text-stone-600">
+                Reading Comprehension & Language Level (CEFR A0 – C2)
+              </label>
+              <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">
+                {CEFR_META[settings.cefrLevel || "C1"].label}
+              </span>
+            </div>
+
+            <div className="mt-2.5 grid grid-cols-7 gap-1.5">
+              {(["A0", "A1", "A2", "B1", "B2", "C1", "C2"] as CefrLevel[]).map(
+                (lvl) => (
+                  <button
+                    key={lvl}
+                    type="button"
+                    onClick={() => update("cefrLevel", lvl)}
+                    className={`rounded-xl py-2 text-xs font-bold transition ${
+                      (settings.cefrLevel || "C1") === lvl
+                        ? "bg-amber-700 text-white shadow-xs"
+                        : "border border-stone-200 bg-white text-stone-700 hover:bg-stone-100"
+                    }`}
+                  >
+                    {lvl}
+                  </button>
+                )
+              )}
+            </div>
+
+            <p className="mt-2 text-[11px] text-stone-600 leading-relaxed">
+              {CEFR_META[settings.cefrLevel || "C1"].description}
+            </p>
+
+            {settings.language !== (settings.nativeLanguage || "English") &&
+              ["A0", "A1", "A2"].includes(settings.cefrLevel || "C1") && (
+                <div className="mt-2.5 rounded-xl border border-emerald-200 bg-emerald-50/80 px-3 py-2 text-[11px] font-medium text-emerald-900">
+                  <strong>Guided Language-Learning Mode Active:</strong>{" "}
+                  Explains concepts using{" "}
+                  <strong>{settings.nativeLanguage || "English"}</strong> while
+                  gently teaching <strong>{settings.language}</strong> phrases,
+                  pronunciation/script (e.g. Pinyin/Romaji), and beginner
+                  grammar!
+                </div>
+              )}
+          </div>
+
+          {/* Pacing, Metaphors, Subchapters & Languages */}
+          <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
             <div>
               <label className="block text-[11px] font-bold uppercase tracking-wider text-stone-500 mb-1.5">
                 Pacing
@@ -508,11 +557,28 @@ export function ChapterStudio({
 
             <div>
               <label className="block text-[11px] font-bold uppercase tracking-wider text-stone-500 mb-1.5">
-                Output Language (Top 12)
+                Reading / Practice Lang
               </label>
               <select
                 value={settings.language}
                 onChange={(e) => update("language", e.target.value)}
+                className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-semibold text-stone-800 focus:border-amber-600 focus:outline-none"
+              >
+                {TOP_LANGUAGES.map((lang) => (
+                  <option key={lang} value={lang}>
+                    {lang}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-stone-500 mb-1.5">
+                Base / Support Lang
+              </label>
+              <select
+                value={settings.nativeLanguage || "English"}
+                onChange={(e) => update("nativeLanguage", e.target.value)}
                 className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-semibold text-stone-800 focus:border-amber-600 focus:outline-none"
               >
                 {TOP_LANGUAGES.map((lang) => (
@@ -535,6 +601,15 @@ export function ChapterStudio({
                 className="h-4 w-4 rounded accent-amber-700"
               />
               <span>Ask 3–4 Tailoring Follow-Up Questions Before Generating JSON</span>
+            </label>
+            <label className="inline-flex items-center gap-2 text-xs font-medium text-stone-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={settings.includeCodeBlocks}
+                onChange={(e) => update("includeCodeBlocks", e.target.checked)}
+                className="h-4 w-4 rounded accent-amber-700"
+              />
+              <span>Include Code Boxes & Syntax Walkthroughs</span>
             </label>
             <label className="inline-flex items-center gap-2 text-xs font-medium text-stone-700 cursor-pointer">
               <input

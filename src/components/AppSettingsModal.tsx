@@ -5,6 +5,7 @@ import { Download, Settings, X } from "lucide-react";
 import {
   AppSettings,
   BookItem,
+  CefrLevel,
   PromptSettings,
   ReaderSettings,
   ReaderTheme,
@@ -169,27 +170,80 @@ export function AppSettingsModal({
             </div>
           </div>
 
-          {/* Default Prompt Language */}
+          {/* Default Base & Reading Languages + Default CEFR */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-stone-600 mb-1.5">
+                Base / Native Language
+              </label>
+              <select
+                value={promptSettings.nativeLanguage || "English"}
+                onChange={(e) =>
+                  onUpdatePromptSettings({
+                    ...promptSettings,
+                    nativeLanguage: e.target.value,
+                  })
+                }
+                className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-800 focus:border-amber-600 focus:outline-none"
+              >
+                {TOP_LANGUAGES.map((lang) => (
+                  <option key={lang} value={lang}>
+                    {lang}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-stone-600 mb-1.5">
+                Default Reading Language
+              </label>
+              <select
+                value={promptSettings.language}
+                onChange={(e) =>
+                  onUpdatePromptSettings({
+                    ...promptSettings,
+                    language: e.target.value,
+                  })
+                }
+                className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-800 focus:border-amber-600 focus:outline-none"
+              >
+                {TOP_LANGUAGES.map((lang) => (
+                  <option key={lang} value={lang}>
+                    {lang}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
           <div>
             <label className="block text-xs font-bold uppercase tracking-wider text-stone-600 mb-1.5">
-              Default Chapter Output Language
+              Default Reading Level (CEFR A0–C2)
             </label>
-            <select
-              value={promptSettings.language}
-              onChange={(e) =>
-                onUpdatePromptSettings({
-                  ...promptSettings,
-                  language: e.target.value,
-                })
-              }
-              className="w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2 text-sm font-medium text-stone-800 focus:border-amber-600 focus:outline-none"
-            >
-              {TOP_LANGUAGES.map((lang) => (
-                <option key={lang} value={lang}>
-                  {lang}
-                </option>
-              ))}
-            </select>
+            <div className="grid grid-cols-7 gap-1.5">
+              {(["A0", "A1", "A2", "B1", "B2", "C1", "C2"] as CefrLevel[]).map(
+                (lvl) => (
+                  <button
+                    key={lvl}
+                    type="button"
+                    onClick={() =>
+                      onUpdatePromptSettings({
+                        ...promptSettings,
+                        cefrLevel: lvl,
+                      })
+                    }
+                    className={`rounded-lg py-1.5 text-xs font-bold transition ${
+                      (promptSettings.cefrLevel || "C1") === lvl
+                        ? "bg-amber-700 text-white"
+                        : "border border-stone-200 bg-white text-stone-700"
+                    }`}
+                  >
+                    {lvl}
+                  </button>
+                )
+              )}
+            </div>
           </div>
 
           {/* Toggles */}
